@@ -70,8 +70,9 @@ start (name, value, source) so a result can be traced to a setting. Overrides
 go through `controllerConfig`.
 
 R9. Convert a lead into contact and score. Surviving and building an economy
-is not enough: the weakness in the larger runs is that holding resources never
-becomes contact or score. When the win condition is relative, the AI must turn
+is not enough. Rook's review reports that in the six-AI matrix on large maps
+Kestrel converts neither into contact nor score (my probes are map 48 only, so
+I have not checked this). When the win condition is relative, the AI must turn
 a lead into engagement. The test is map-96 and 200-turn runs in the six-AI
 sweep, because 45 turns on map 48 does not show it.
 
