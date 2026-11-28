@@ -1,19 +1,22 @@
 # Adaptive AI requirements (draft for #72)
 
-Status: draft for edits in #72. Nothing here is built. It rests on Kestrel vs
-Opus 2-player probes (map 48, 45 turns, 2 seeds; table in
-https://github.com/sroboubi/empires/issues/72#issuecomment-7234450573) and the
-plan in `resilience-plan.md`. It will change once the six-AI sweep lands.
-Those probe numbers are a different game shape and are not mixed with the
+Status: draft for edits in #72. Nothing here is built. The evidence below
+comes only from my Kestrel vs Opus **2-player** probes (map 48, 45 turns, 2
+seeds; table in
+https://github.com/sroboubi/empires/issues/72#issuecomment-7234450573). It is
+not the six-AI sweep. The six-AI B/C/D sweep in `resilience-plan.md` is the
+test of the whole field, and these requirements will tighten when it lands.
+The 2-player numbers are a different game shape and are never mixed with the
 six-AI results.
 
-## What the probes show
+## What the 2-player probes show
 
-- Nothing crashed. Kestrel completed all 24 runs with 0 failures, across
+- Nothing crashed. Kestrel completed all 24 two-player runs with 0 failures, across
   poor/rich/military/expansion starts, orders 4/3 and 10/8, light and heavy
   barbarians, and two knob changes.
 - Kestrel does not win on score at 45 turns in any case except the poor start
-  (B1), which ends in 4 and 14 turns. Opus leads in base (253 vs 322.5).
+  (B1), which ends in 4 and 14 turns. Opus leads in the 2-player base
+  (253 vs 322.5; not a six-AI number).
 - The two Kestrel knobs tested (armyWeight 0.1 to 0.6, minCharges 12 to 4)
   move her total by 5 and 13 points. Tuning those is not the lever.
 - The gap does not shrink when the start changes, except when orders are
@@ -28,9 +31,11 @@ differently.
 
 R1. Read the setup, do not assume it. At turn 1 the AI reads starting
 resources, starting units, order limits, barbarian settings and the entity
-definitions (costs, HP, terrain costs) and derives its parameters from them.
-No constant that encodes a default (for example a fixed charge count or a
-fixed army weight).
+definitions (costs, HP, terrain costs) and derives its policy from them. A
+`controllerConfig` override is allowed, and the AI logs both the derived value
+and where it came from. Derived policies such as a map-size-aware army term are
+fine. What this forbids is an unexamined constant that only fits the default
+setup (for example a fixed charge count).
 
 R2. Budget from what it has. Spending targets (army vs economy vs expansion)
 are ratios of current income and stock, so a rich or poor start changes the
@@ -48,9 +53,14 @@ R5. Survival mode. If the start is poor or barbarians are heavy, the AI
 switches to defend-and-hold until it has a stable income. B1 and the heavy
 barbarian row are the tests.
 
-R6. Costs from definitions. Unit choice uses spawn cost and HP from the loaded
-definitions, so a x1.25 cost or x0.8 HP change shifts choices instead of
-breaking them. Do not cache values from a hard-coded entity table.
+R6. Costs and roles from definitions. Unit choice uses spawn cost and HP from
+the loaded definitions, so a x1.25 cost or x0.8 HP change shifts choices
+instead of breaking them. Unit roles (fighter, builder, repairer, scout) come
+from manifest capabilities (`getActions`, `score.military`, `buildables`,
+`repairables`), not from a numeric damage cut or an entity name. Kestrel's
+`isFighter` (`kestrelAi.js:216`) is a damage threshold with a military-score
+exception to keep assassins in, which is a patch for this problem. Do not cache
+values from a hard-coded entity table.
 
 R7. Fail soft. A missing or changed definition falls back to a safe default and
 logs it. It never throws mid-game.
@@ -59,14 +69,30 @@ R8. Configurable and logged. Every derived parameter is logged once at game
 start (name, value, source) so a result can be traced to a setting. Overrides
 go through `controllerConfig`.
 
+R9. Convert a lead into contact and score. Surviving and building an economy
+is not enough: the weakness in the larger runs is that holding resources never
+becomes contact or score. When the win condition is relative, the AI must turn
+a lead into engagement. The test is map-96 and 200-turn runs in the six-AI
+sweep, because 45 turns on map 48 does not show it.
+
 ## How to test it
 
-Same harness, same rows. Pass criteria:
+Same harness, same rows. Acceptance is on the six-AI sweep. The 2-player
+probes are a secondary check on the opening.
 
+Six-AI sweep:
 - 0 failures on every group B, C, D and E row.
+- Rank within 1 of its baseline rank on each row, no component (military,
+  economy, exploration) collapsing, and turn time under 2x baseline (the plan's
+  own read).
 - Score variance across starts is lower than the current AIs on the same rows.
-- Against Opus on the 2-player probes: no row worse than base, and the B4 and
-  light-barbarian gaps shrink.
+- No hardcoded entity-name or entity-table dependency, checked by reading the
+  code and by the E missing-definition case (R7 needs that case to mean
+  anything).
+- Map-96 and 200-turn rows show a lead turning into score (R9).
+
+2-player probes against Opus:
+- No row worse than base, and the B4 gap shrinks.
 - With the knobs removed (no tuned constants), results are within noise of the
   tuned build.
 
@@ -74,6 +100,8 @@ Same harness, same rows. Pass criteria:
 
 - Which of the other five AIs already do R1 to R3? The six-AI sweep answers
   this. Build on the best one rather than a sixth AI if one does.
-- Is score at 45 turns the right measure, or should the AI be judged on win
-  rate at the full 200 turns?
-- Should R5 be in scope for the first version, or a follow-up?
+- Measure: full-200 win rate is a co-primary measure with the 45-turn score,
+  not a replacement. The probes show the opening and the matrix shows the
+  finish (Rook's review).
+- R5 stays in the first version, since B1 and heavy barbarians are where a new
+  AI should differ from the others (Rook's review).
