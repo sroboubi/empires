@@ -62,6 +62,12 @@ from manifest capabilities (`getActions`, `score.military`, `buildables`,
 exception to keep assassins in, which is a patch for this problem. Do not cache
 values from a hard-coded entity table.
 
+Evidence (Rook's six-AI C map-48 sweep, 4 games per row): Kestrel's rank stays
+in 4.0 to 4.75 across all definition changes. Her one weak row is combat cost
+x1.25, where score drops 23 and kills/losses go from 12.3/36.0 to 16.5/69.0.
+So the acceptance check for R6 should look at kills/losses on that row, not
+only score and rank. C map-96, D and E are not run yet.
+
 R7. Fail soft. A missing or changed definition falls back to a safe default and
 logs it. It never throws mid-game.
 
