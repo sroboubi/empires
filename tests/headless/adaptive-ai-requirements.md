@@ -37,6 +37,14 @@ and where it came from. Derived policies such as a map-size-aware army term are
 fine. What this forbids is an unexamined constant that only fits the default
 setup (for example a fixed charge count).
 
+Evidence (Rook's six-AI D map-96 sweep, 2 seeds per value): Kestrel's
+armyWeight 0.6 gains 21 over default on map-96 with rank unchanged (5/5),
+while the same change cost 5 points in the map-48 2-player probes. So one
+fixed value is wrong in one of the two settings, and the value has to come
+from the setup. The comparison is suggestive, not controlled: player count,
+turn count and barbarian settings differ between the two rows. The clean test
+is a 6-AI map-48 D row.
+
 R2. Budget from what it has. Spending targets (army vs economy vs expansion)
 are ratios of current income and stock, so a rich or poor start changes the
 plan without a code change.
@@ -70,7 +78,8 @@ row is weak (score down 29). The symptom differs by map. At map-96 kills/losses
 fall from 43.3/41.8 to 6.0/21.5, so she fights far less; at map-48 she loses
 more. Same cause, expensive units. So the acceptance check for R6 should look
 at kills and losses together on the combat-cost row at both map sizes, not only
-score and rank. D and E are not run yet.
+score and rank. D is done; it swept config knobs, not definitions, so it adds
+nothing to R6 (its Kestrel finding is cited under R1). E is still running.
 
 R7. Fail soft. A missing or changed definition falls back to a safe default and
 logs it. It never throws mid-game.
