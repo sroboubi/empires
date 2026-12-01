@@ -40,7 +40,7 @@ const DEFAULT_CONFIG = {
     chainDiscount: 0.6,     // value kept per enabler step
     repairBelow: 0.55,      // heavily damaged fraction (hint 16)
     armyWeight: 0.1,        // value of closing the gap to the desired army power
-    armySpendFrac: 2.0,     // max share of the horizon resource budget (summed over resources) the standing army target may cost; pricier units shrink the target instead of eating the economy
+    armyBudgetPerRound: 0.15, // army growth target is a per-round budget in horizon-budget fractions; pricier units shrink the target army instead of eating the economy
     armyPerRound: 0.12,     // desired army power grows with the round (fraction of a mid unit per round)
     rivalPowerFactor: 1.3,  // desired army power relative to the strongest visible rival army
     leaderWeight: 1.0,      // value of one score point removed from the leading rival, relative to one of ours
@@ -448,14 +448,16 @@ export default class KestrelAI extends BaseManager {
         let enemy = 0;
         for (const f of this.foreign) if (f.mobile && this.isFighter(f.def)) enemy += this.power(f.def, f.hp);
         const round = this.gameState.currentRound;
-        let want = Math.max(ref * 1.5, this.cfg.rivalPowerFactor * enemy, ref * this.cfg.armyPerRound * round);
-        // the army is a budget, not a fixed power goal: cap the target's implied
-        // cost (power x average fighter cost per power) at armySpendFrac horizon budgets,
-        // so a uniform price rise shrinks the target army instead of starving the economy
+        // the round-growth term is a budget, not a fixed power goal: affordable
+        // power is the per-round budget (armyBudgetPerRound x round, in horizon-budget
+        // fractions) divided by the average fighter cost per power, so a uniform
+        // price rise shrinks the target army instead of starving the economy.
+        // The defense floor and rival matching are not capped: they answer real threats.
+        let growth = ref * this.cfg.armyPerRound * round;
         let sum = 0, n = 0;
         for (const d of Object.values(this.defs)) if (this.isFighter(d)) { const c = this.costPerPower(d); if (c > 0) { sum += c; n++; } }
-        if (n > 0) want = Math.min(want, this.cfg.armySpendFrac * n / sum);
-        this._want = want;
+        if (n > 0) growth = Math.min(growth, this.cfg.armyBudgetPerRound * round * n / sum);
+        this._want = Math.max(ref * 1.5, this.cfg.rivalPowerFactor * enemy, growth);
         this._wantRound = round;
         return this._want;
     }

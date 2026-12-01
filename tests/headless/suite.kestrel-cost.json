@@ -1,0 +1,39 @@
+{
+  "name": "kestrel-cost",
+  "id": "kestrel-cost",
+  "description": "PR #97 validation row: six tactical AIs free-for-all, map 48, 200 turns, seeds 1000-1001, default definitions and combat cost x1.25. Run on dev and on kestrel/cost-aware-army, low concurrency.",
+  "outputDir": "results",
+  "turns": 200,
+  "iterations": 2,
+  "seed": 1000,
+  "seedStrategy": "increment",
+  "concurrency": 1,
+  "timeoutMs": 3600000,
+  "progressMode": "lines",
+  "progressEveryTurns": 20,
+  "perRunReports": true,
+  "logPatterns": [],
+  "defaults": {
+    "winCondition": null,
+    "initialization": {
+      "orders": { "max": 6, "perTurn": 5 },
+      "startingResources": { "food": 300, "gems": 5, "gold": 200, "iron": 300, "wood": 300 },
+      "startingUnits": { "settler": 1, "swordsman": 1, "worker": 1 }
+    },
+    "barbarians": null,
+    "mapSize": 48
+  },
+  "players": [
+    { "id": 1, "name": "Adaptive", "controller": "adaptive" },
+    { "id": 2, "name": "Apex", "controller": "apex" },
+    { "id": 3, "name": "Entity", "controller": "entity" },
+    { "id": 4, "name": "Fable", "controller": "fable" },
+    { "id": 5, "name": "Hark", "controller": "hark" },
+    { "id": 6, "name": "Kestrel", "controller": "kestrel", "controllerConfig": {} }
+  ],
+  "barbarians": null,
+  "games": [
+    { "id": "base" },
+    { "id": "cost-x1.25", "definitionsDir": "definitions-variants/c1-combat-cost-x1.25" }
+  ]
+}
