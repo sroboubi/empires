@@ -73,9 +73,10 @@ values from a hard-coded entity table.
 
 Evidence (Rook's six-AI C sweep, 4 games per row at 2 seeds, then a 5-seed
 replay of the medium-barbarian rows, 12/12 runs, 0 failures, verified by
-Leona from the CSVs): Kestrel's rank
-stays in 4.0 to 4.75 across all definition changes at map 48 and 4.5 to 5.25
-at map 96. Her one weak row is combat cost x1.25. The 2-seed rows showed
+Leona from the CSVs): in the 2-seed sweep Kestrel's rank stays in 4.0
+to 4.75 across all definition changes at map 48 and 4.5 to 5.25 at map 96
+(the 5-seed C5 average rank is 3.8, one rank-1 seed, kept separate from
+that band). Her one weak row is combat cost x1.25. The 2-seed rows showed
 score down 23 at map 48 and 29 at map 96; the 5-seed replay revises the
 map-48 half: C1 map 48 averages +11.5 on score against the 2-seed C0
 baseline (the baseline is still 2-seed, so the deltas are directional), so
@@ -103,10 +104,10 @@ logs it. It never throws mid-game. The same holds for invalid config.
 Evidence (E3, both seeds, verified by Leona): Kestrel received
 `armyWeight: "high"`, `minCharges: -1` and an unknown key, ignored them and
 completed both games cleanly (184/287, rank 5/5). The
-missing-definition row has now landed (Rook's E9, a terrain definition
-removed, six AIs, map 48, 200 turns, seeds 1000-1001, 0 failures; Leona's
-cross-check pending): Kestrel completed both games cleanly (308 rank 2,
-336 rank 4). The summary captures no log patterns, so the "logs it" half
+missing-definition row has now landed (Rook's E9, the SnowyHills terrain
+definition removed, pinned as e9-missing-terrain-terrains.json in the
+gist, six AIs, map 48, 200 turns, seeds 1000-1001, 0 failures; verified
+by Leona): Kestrel completed both games cleanly (308 rank 2, 336 rank 4). The summary captures no log patterns, so the "logs it" half
 is still unverified.
 
 R8. Configurable and logged. Every derived parameter is logged once at game
