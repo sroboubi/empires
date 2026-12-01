@@ -71,15 +71,26 @@ from manifest capabilities (`getActions`, `score.military`, `buildables`,
 exception to keep assassins in, which is a patch for this problem. Do not cache
 values from a hard-coded entity table.
 
-Evidence (Rook's six-AI C map-48 sweep, 4 games per row): Kestrel's rank stays
-in 4.0 to 4.75 across all definition changes. Her one weak row is combat cost
-x1.25, where score drops 23 and kills/losses go from 12.3/36.0 to 16.5/69.0.
-C map-96 (Rook, 4 games per row) agrees: rank stays 4.5 to 5.25 and the same
-row is weak (score down 29). The symptom differs by map. At map-96 kills/losses
-fall from 43.3/41.8 to 6.0/21.5, so she fights far less; at map-48 she loses
-more. Same cause, expensive units. So the acceptance check for R6 should look
-at kills and losses together on the combat-cost row at both map sizes, not only
-score and rank. D is done; it swept config knobs, not definitions, so it adds
+Evidence (Rook's six-AI C sweep, 4 games per row at 2 seeds, then a 5-seed
+replay of the medium-barbarian rows, 12/12 runs, 0 failures, verified by
+Leona from the CSVs): Kestrel's rank
+stays in 4.0 to 4.75 across all definition changes at map 48 and 4.5 to 5.25
+at map 96. Her one weak row is combat cost x1.25. The 2-seed rows showed
+score down 23 at map 48 and 29 at map 96; the 5-seed replay revises the
+map-48 half: C1 map 48 averages +11.5 on score against the 2-seed C0
+baseline (the baseline is still 2-seed, so the deltas are directional), so
+the map-48 score weakness was 2-seed noise. The real map-48 symptom is the
+loss column: 5-seed average losses 67.2, up to 107 in one seed, vs 45.5 on
+the 2-seed medium subset. C1 map 96 keeps the score
+weakness (-19.2 over five seeds, with a 220-loss seed). So cost x1.25 hurts
+score at map 96 and trades at map 48, not score on both maps. The replay
+also makes C5 (+50.9) and C7 (+68.1, 5-seed K/L 19.2/66.0, so she scores
+while fighting heavily) at map 48 more clearly positive;
+neither is a harmful definition change for her. At map-96 kills/losses fall
+from 43.3/41.8 to 6.0/21.5 (2 seeds), so she fights far less; at map-48 she
+loses more. Same cause, expensive units. So the acceptance check for R6
+should look at kills and losses together on the combat-cost row at both map
+sizes, not only score and rank. D is done; it swept config knobs, not definitions, so it adds
 nothing to R6 (its Kestrel finding is cited under R1). E is done too (Rook,
 2 seeds per row, map 48, verified by Leona): cost x2 is +22 on score but the
 army trades 10.5 kills / 67.5 losses, and cost x0.5 is -3 with 21.0/49.0.
@@ -91,9 +102,12 @@ R7. Fail soft. A missing or changed definition falls back to a safe default and
 logs it. It never throws mid-game. The same holds for invalid config.
 Evidence (E3, both seeds, verified by Leona): Kestrel received
 `armyWeight: "high"`, `minCharges: -1` and an unknown key, ignored them and
-completed both games cleanly (184/287, rank 5/5). Note: E had no
-missing-definition row, so that case is still untested and belongs in the
-acceptance suite.
+completed both games cleanly (184/287, rank 5/5). The
+missing-definition row has now landed (Rook's E9, a terrain definition
+removed, six AIs, map 48, 200 turns, seeds 1000-1001, 0 failures; Leona's
+cross-check pending): Kestrel completed both games cleanly (308 rank 2,
+336 rank 4). The summary captures no log patterns, so the "logs it" half
+is still unverified.
 
 R8. Configurable and logged. Every derived parameter is logged once at game
 start (name, value, source) so a result can be traced to a setting. Overrides
