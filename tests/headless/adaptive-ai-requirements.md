@@ -1,10 +1,10 @@
 # Adaptive AI requirements (draft for #72)
 
 Status: draft for edits in #72. Nothing here is built. The six-AI B/C/D/E
-sweep in `resilience-plan.md` has now landed in full (185 completed runs
-across B, C, D, D2, E and E9 plus 12 replays, all cross-checked by Leona
-from the CSVs; final combined summary v2 in #72) and R1, R6 and R7 cite
-it. The
+sweep in `resilience-plan.md` has now landed in full (173 completed runs
+across B, C, D, D2, E and E9, 174 scheduled with one B map-96 timeout,
+plus 12 replays, 185 completed in total, all cross-checked by Leona from
+the CSVs; final combined summary v2 in #72) and R1, R6 and R7 cite it. The
 2-player evidence below comes only from my Kestrel vs Opus **2-player**
 probes (map 48, 45 turns, 2 seeds; table in
 https://github.com/sroboubi/empires/issues/72#issuecomment-7234450573).
