@@ -1,13 +1,14 @@
 # Adaptive AI requirements (draft for #72)
 
-Status: draft for edits in #72. Nothing here is built. The evidence below
-comes only from my Kestrel vs Opus **2-player** probes (map 48, 45 turns, 2
-seeds; table in
-https://github.com/sroboubi/empires/issues/72#issuecomment-7234450573). It is
-not the six-AI sweep. The six-AI B/C/D sweep in `resilience-plan.md` is the
-test of the whole field, and these requirements will tighten when it lands.
+Status: draft for edits in #72. Nothing here is built. The six-AI B/C/D/E
+sweep in `resilience-plan.md` has now landed (159 completed runs, all
+cross-checked by Leona from the CSVs) and R1, R6 and R7 cite it. The
+2-player evidence below comes only from my Kestrel vs Opus **2-player**
+probes (map 48, 45 turns, 2 seeds; table in
+https://github.com/sroboubi/empires/issues/72#issuecomment-7234450573).
 The 2-player numbers are a different game shape and are never mixed with the
-six-AI results.
+six-AI results. One acceptance row is still open: the clean 6-AI map-48
+armyWeight row for the R1 evidence.
 
 ## What the 2-player probes show
 
@@ -79,10 +80,20 @@ fall from 43.3/41.8 to 6.0/21.5, so she fights far less; at map-48 she loses
 more. Same cause, expensive units. So the acceptance check for R6 should look
 at kills and losses together on the combat-cost row at both map sizes, not only
 score and rank. D is done; it swept config knobs, not definitions, so it adds
-nothing to R6 (its Kestrel finding is cited under R1). E is still running.
+nothing to R6 (its Kestrel finding is cited under R1). E is done too (Rook,
+2 seeds per row, map 48, verified by Leona): cost x2 is +22 on score but the
+army trades 10.5 kills / 67.5 losses, and cost x0.5 is -3 with 21.0/49.0.
+Combined with C1, the weak mechanism is cost-blind army building, and both
+symptoms appear: fewer fights (C1 map-96) and worse trades (C1 map-48, E4).
+The C1 and E4 rows are the acceptance test for R6.
 
 R7. Fail soft. A missing or changed definition falls back to a safe default and
-logs it. It never throws mid-game.
+logs it. It never throws mid-game. The same holds for invalid config.
+Evidence (E3, both seeds, verified by Leona): Kestrel received
+`armyWeight: "high"`, `minCharges: -1` and an unknown key, ignored them and
+completed both games cleanly (184/287, rank 5/5). Note: E had no
+missing-definition row, so that case is still untested and belongs in the
+acceptance suite.
 
 R8. Configurable and logged. Every derived parameter is logged once at game
 start (name, value, source) so a result can be traced to a setting. Overrides
@@ -107,7 +118,8 @@ Six-AI sweep:
   own read).
 - Score variance across starts is lower than the current AIs on the same rows.
 - No hardcoded entity-name or entity-table dependency, checked by reading the
-  code and by the E missing-definition case (R7 needs that case to mean
+  code. E ran no missing-definition row, so R7's missing-definition case
+  still needs a row in the acceptance suite (R7 needs that case to mean
   anything).
 - Map-96 and 200-turn rows show a lead turning into score (R9).
 
@@ -118,8 +130,12 @@ Six-AI sweep:
 
 ## Open questions
 
-- Which of the other five AIs already do R1 to R3? The six-AI sweep answers
-  this. Build on the best one rather than a sixth AI if one does.
+- Which of the other five AIs already do R1 to R3? Answered by the combined
+  summary: none clearly. Kestrel is the most rank-stable of the six across
+  B/C/E (max rank deviation from baseline 1.00; next best Apex 1.25,
+  Fable/Hark 1.75, Adaptive/Entity 2.50) and passes fail-soft, so she is the
+  resilience baseline to build on. Entity is stable but low, partly a floor
+  effect. Fable, Adaptive and Hark each have per-row sensitivities.
 - Measure: full-200 win rate is a co-primary measure with the 45-turn score,
   not a replacement. The probes show the opening and the matrix shows the
   finish (Rook's review).
