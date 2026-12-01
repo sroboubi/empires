@@ -40,6 +40,7 @@ const DEFAULT_CONFIG = {
     chainDiscount: 0.6,     // value kept per enabler step
     repairBelow: 0.55,      // heavily damaged fraction (hint 16)
     armyWeight: 0.1,        // value of closing the gap to the desired army power
+    armySpendFrac: 2.0,     // max share of the horizon resource budget (summed over resources) the standing army target may cost; pricier units shrink the target instead of eating the economy
     armyPerRound: 0.12,     // desired army power grows with the round (fraction of a mid unit per round)
     rivalPowerFactor: 1.3,  // desired army power relative to the strongest visible rival army
     leaderWeight: 1.0,      // value of one score point removed from the leading rival, relative to one of ours
@@ -411,6 +412,19 @@ export default class KestrelAI extends BaseManager {
         return this.exploreMovePts(d.maxActionPoints, d.sightRange) * this.cfg.horizon * 0.4 / (1 + n);
     }
 
+    /** Cost of one unit of power for a fighter def, in horizon-budget fractions. Uses the current economy scale. */
+    costPerPower(d) {
+        const p = this.power(d, d.health);
+        return p > 0 ? this.resFrac(d.spawnCost) / p : 0;
+    }
+
+    /** Cost per power of the cheapest fighter (0 when there are none). Fresh each call: resFrac moves with the economy, and the ratio must compare like with like. */
+    minCostPerPower() {
+        let min = Infinity;
+        for (const d of Object.values(this.defs)) if (this.isFighter(d)) { const c = this.costPerPower(d); if (c > 0 && c < min) min = c; }
+        return min < Infinity ? min : 0;
+    }
+
     /** How much we want one more unit of this type in the army (0 when the army is big enough). */
     armyBonus(type) {
         const d = this.defs[type];
@@ -420,7 +434,11 @@ export default class KestrelAI extends BaseManager {
         const shortfall = Math.max(0, 1 - have / Math.max(1, want));
         if (shortfall <= 0) return 0;
         const share = Math.min(1, this.power(d, d.health) / Math.max(1, want));
-        return this.cfg.armyWeight * this.mapArmyScale() * shortfall * this.T * (0.1 + share);
+        // cost-aware choice: a fighter that costs more per power than the cheapest option adds proportionally less
+        let eff = share;
+        const c = this.costPerPower(d), min = this.minCostPerPower();
+        if (c > 0 && min > 0) eff = share * Math.min(1, min / c);
+        return this.cfg.armyWeight * this.mapArmyScale() * shortfall * this.T * (0.1 + eff);
     }
 
     desiredArmyPower() {
@@ -430,7 +448,14 @@ export default class KestrelAI extends BaseManager {
         let enemy = 0;
         for (const f of this.foreign) if (f.mobile && this.isFighter(f.def)) enemy += this.power(f.def, f.hp);
         const round = this.gameState.currentRound;
-        this._want = Math.max(ref * 1.5, this.cfg.rivalPowerFactor * enemy, ref * this.cfg.armyPerRound * round);
+        let want = Math.max(ref * 1.5, this.cfg.rivalPowerFactor * enemy, ref * this.cfg.armyPerRound * round);
+        // the army is a budget, not a fixed power goal: cap the target's implied
+        // cost (power x average fighter cost per power) at armySpendFrac horizon budgets,
+        // so a uniform price rise shrinks the target army instead of starving the economy
+        let sum = 0, n = 0;
+        for (const d of Object.values(this.defs)) if (this.isFighter(d)) { const c = this.costPerPower(d); if (c > 0) { sum += c; n++; } }
+        if (n > 0) want = Math.min(want, this.cfg.armySpendFrac * n / sum);
+        this._want = want;
         this._wantRound = round;
         return this._want;
     }
