@@ -346,6 +346,7 @@ export default class KestrelAI extends BaseManager {
         if (!this.defs) this.loadStatic();
         this.derivePolicy();
         this.failed = new Set();
+        this._relaxSaving = false;
         this.mem.claimed = new Set();
         this._dbgDone = false;
         this.pathCache = new Map();
@@ -376,7 +377,16 @@ export default class KestrelAI extends BaseManager {
                 c.priority = c.value / Math.max(1, c.orders);
                 if (!best || c.priority > best.priority) best = c;
             }
-            if (!best) break;
+            if (!best) {
+                // Nothing fits while the saving reserve holds. Idle orders convert at a poor
+                // rate, so spend the rest of this turn ignoring the reserve instead.
+                if (!this._relaxSaving && this.saving) {
+                    this._relaxSaving = true;
+                    this.log(`saving for ${this.saving.type} but nothing else fits the reserve; spending the rest of the turn anyway`);
+                    continue;
+                }
+                break;
+            }
             const before = P.orders;
             const tx = this.now();
             try {
@@ -594,13 +604,7 @@ export default class KestrelAI extends BaseManager {
             if (!(val > 0)) continue;
             if (!afford(d.spawnCost)) continue;
             if (!this.runwayOk(d, crit)) continue;
-            if (saving && saving.type !== t) {
-                // do not eat what the saved-for build needs unless this one produces it
-                const need = this.defs[saving.type].spawnCost;
-                let conflict = false;
-                for (const [r, v] of Object.entries(d.spawnCost)) if (need[r] && (stock[r] || 0) - v < need[r] && !(d.yields && d.yields[r])) conflict = true;
-                if (conflict && val < saving.val * 1.5) continue;
-            }
+            if (this.saveReserveBlocks(t, val)) continue;
             const b = this.pickBuilder(o.builders, d, t);
             if (!b) continue;
             const site = this.siteFor(b, t);
@@ -618,6 +622,18 @@ export default class KestrelAI extends BaseManager {
             });
         }
         if (this.cfg.verbose && this.gameState.currentRound % this.cfg.verbose === 0 && !this._dbgDone) { this._dbgDone = true; this.log(`options: ${dbg.join(' ')} | stock ${this.resNames.map(r => r + ' ' + Math.round(this.eco.stock[r]) + '/' + Math.round(this.eco.net[r])).join(' ')}`); }
+    }
+
+    /** True when building t now would eat into resources reserved for the saved-for build. */
+    saveReserveBlocks(t, val) {
+        const saving = this.saving;
+        if (!saving || saving.type === t || this._relaxSaving) return false;
+        const need = this.defs[saving.type].spawnCost;
+        const d = this.defs[t];
+        const stock = this.eco.stock;
+        let conflict = false;
+        for (const [r, v] of Object.entries(d.spawnCost || {})) if (need[r] && (stock[r] || 0) - v < need[r] && !(d.yields && d.yields[r])) conflict = true;
+        return conflict && val < saving.val * 1.5;
     }
 
     /** Total build charges left across our mobile builders. */
