@@ -88,10 +88,17 @@ export default class KestrelAI extends BaseManager {
         super(player, helper);
         const raw = player.controller?.config || {};
         this.cfg = { ...DEFAULT_CONFIG };
+        this._cfgSrc = {};
         for (const k of Object.keys(DEFAULT_CONFIG)) {
             const dv = DEFAULT_CONFIG[k];
-            if (typeof raw[k] === typeof dv && (typeof dv !== 'number' || Number.isFinite(raw[k]))) this.cfg[k] = raw[k];
+            if (typeof raw[k] === typeof dv && (typeof dv !== 'number' || Number.isFinite(raw[k]))) {
+                this.cfg[k] = raw[k];
+                this._cfgSrc[k] = 'config';
+            } else {
+                this._cfgSrc[k] = 'default';
+            }
         }
+        this._policyLogged = false;
         this.defs = null;
         this.mem = {
             seen: new Map(),        // foreign entity id -> {q, r, ownerId, name, round, mobile}
@@ -144,6 +151,38 @@ export default class KestrelAI extends BaseManager {
     buildActionName(type) {
         if (!this.titles.has(type)) this.titles.set(type, `build ${this.helper.camelToTitle(type)}`.toLowerCase());
         return this.titles.get(type);
+    }
+
+    /**
+     * R1/R8: read the setup once at game start, derive the policy values that
+     * come from it, and log each derived value and config override with its
+     * source, so a result can be traced to a setting. Never throws: a bad
+     * read falls back to defaults with a warning (R7).
+     */
+    derivePolicy() {
+        if (this._policyLogged) return;
+        this._policyLogged = true;
+        try {
+            const P = this.player, gs = this.gameState;
+            const radius = Number(gs.hexGrid?.radius) || 0;
+            let barb = 'off';
+            const b = gs.settings?.barbarians;
+            if (b) barb = typeof b === 'string' ? b : JSON.stringify(b);
+            const units = P.getEntities().filter(e => !e.destroyed).map(e => e.name).sort();
+            const res = Object.entries(P.resources || {}).map(([k, v]) => `${k} ${Math.floor(v)}`).join('/');
+            this.log(`setup: map radius ${radius} | orders ${P.ordersPerTurn}/turn (max ${P.maxOrders}) | barbarians ${barb} | units ${units.join(', ') || 'none'} | resources ${res}`);
+            // The map-size army scale is the one derivation with bench evidence
+            // behind it (D/D2 sign flip across map sizes). Other constants stay
+            // at their defaults until a derivation has evidence.
+            const mas = this.mapArmyScale();
+            const masSrc = (this._cfgSrc.armyMapPower === 'config' || this._cfgSrc.armyMapMax === 'config') ? 'config override' : `derived: map radius ${radius || 'unknown'}`;
+            this.log(`policy: armyMapScale = ${+mas.toFixed(3)} (${masSrc})`);
+            for (const k of Object.keys(DEFAULT_CONFIG)) {
+                if (this._cfgSrc[k] === 'config') this.log(`policy: ${k} = ${this.cfg[k]} (config override)`);
+            }
+        } catch (err) {
+            this.log(`WARNING policy derivation failed, defaults in use: ${err?.message || err}`);
+        }
     }
 
     // ------------------------------------------------------------------ views
@@ -290,6 +329,7 @@ export default class KestrelAI extends BaseManager {
         const P = this.player;
         if (!P || P.orders <= 0) return;
         if (!this.defs) this.loadStatic();
+        this.derivePolicy();
         this.failed = new Set();
         this.mem.claimed = new Set();
         this._dbgDone = false;
