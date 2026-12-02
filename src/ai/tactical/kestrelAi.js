@@ -31,7 +31,7 @@ import { BaseManager } from '../baseManager.js';
  */
 
 const DEFAULT_CONFIG = {
-    horizon: 15,            // turns over which yields, upkeep and extra orders are valued
+    horizon: 40,            // turns over which yields, upkeep and extra orders are valued
     yieldDiscount: 0.55,    // share of the horizon a new yield is actually collected
     safetyRunway: 6,        // a build may not leave any resource with fewer turns of stock at its new net rate
     saveTurns: 5,           // reserve resources for the best unaffordable build if income pays for it within this many turns
@@ -60,7 +60,6 @@ const DEFAULT_CONFIG = {
     builderRunway: 2,       // turns of stock a new builder (worker, settler) must leave, instead of safetyRunway
     verbose: 0,
     maxIterations: 70,
-    exploreFraction: 0.6,   // share of the T-value one frontier explored is worth, tuned by score pillar
 };
 
 const NB = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
