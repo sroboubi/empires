@@ -11,7 +11,14 @@
  *
  * Run with: node --import ./preload.mjs ./kestrelIdleOrders.test.mjs
  */
+import { execFileSync } from 'child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'fs';
+import os from 'os';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import KestrelAI from '../../src/ai/tactical/kestrelAi.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 let failed = 0;
 function assert(cond, msg) {
@@ -54,6 +61,55 @@ assert(!ai.saveReserveBlocks('scout', 6.5), 'fallback flag: scout spends too');
 ai.saving = null;
 ai._relaxSaving = false;
 assert(!ai.saveReserveBlocks('worker', 5), 'no saving target: nothing is blocked');
+
+// Turn-loop invariant: at most one relaxation per turn, and only on turns
+// that would otherwise spend nothing. Runs a short 2-settler game (the start
+// that produced the stall) against the standard controller and scans the log.
+function runGame(cfg, seed) {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), 'kestrel-idle-'));
+  try {
+    const cfgPath = path.join(tmp, 'config.json');
+    writeFileSync(cfgPath, JSON.stringify(cfg));
+    return execFileSync(process.execPath, [
+      '--import', './preload.mjs',
+      './headless.mjs', '8',
+      '--config', cfgPath,
+      '--seed', seed,
+    ], {
+      cwd: __dirname,
+      encoding: 'utf-8',
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+}
+
+const stallConfig = {
+  turns: 8,
+  mapSize: 48,
+  initialization: {
+    orders: { max: 6, perTurn: 5 },
+    startingResources: { food: 300, gems: 5, gold: 200, iron: 300, wood: 300 },
+    startingUnits: { settler: 2, worker: 1 },
+  },
+  barbarians: null,
+  players: [
+    { id: 1, name: 'Kestrel', color: '#e15759', controller: 'kestrel', controllerConfig: { logLevel: 3 } },
+    { id: 2, name: 'Standard', color: '#b07aa1', controller: 'standard' },
+  ],
+};
+
+const out = runGame(stallConfig, '3400');
+const relaxRounds = [...out.matchAll(/\[Kestrel Kestrel R(\d+)\] saving for .* nothing else fits the reserve/g)].map(m => Number(m[1]));
+assert(relaxRounds.length > 0, `fallback fires at least once in the 2-settler opening (fired rounds: ${relaxRounds.join(', ') || 'none'})`);
+assert(new Set(relaxRounds).size === relaxRounds.length, `at most one relaxation per turn (rounds: ${relaxRounds.join(', ')})`);
+for (const r of relaxRounds) {
+  const m = out.match(new RegExp(`\\[Kestrel Kestrel R${r}\\] turn end: used (\\d+) of`));
+  assert(m && Number(m[1]) > 0, `relaxed turn R${r} still spends orders`);
+}
+assert(/ALL CHECKS PASSED/.test(out), 'game completes');
 
 if (failed) {
   console.error(`\n${failed} assertion(s) failed`);
