@@ -47,6 +47,9 @@ jobs:
           npm run test:direction-histogram
           npm run test:find-path-golden
           npm run test:definitions-override
+          npm run test:kestrel-policy
+          npm run test:kestrel-roles
+          npm run test:kestrel-idle-orders
 
       - name: Kestrel contact suite (map 24, forces march and attack code)
         working-directory: tests/headless
@@ -64,3 +67,5 @@ jobs:
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/adjustedView.test.js')"
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/menu.test.js')"
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/strategic.test.js')"
+          node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/adaptive.test.js')"
+          node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/apexAi.test.js')"

@@ -89,10 +89,17 @@ export default class KestrelAI extends BaseManager {
         super(player, helper);
         const raw = player.controller?.config || {};
         this.cfg = { ...DEFAULT_CONFIG };
+        this._cfgSrc = {};
         for (const k of Object.keys(DEFAULT_CONFIG)) {
             const dv = DEFAULT_CONFIG[k];
-            if (typeof raw[k] === typeof dv && (typeof dv !== 'number' || Number.isFinite(raw[k]))) this.cfg[k] = raw[k];
+            if (typeof raw[k] === typeof dv && (typeof dv !== 'number' || Number.isFinite(raw[k]))) {
+                this.cfg[k] = raw[k];
+                this._cfgSrc[k] = 'config';
+            } else {
+                this._cfgSrc[k] = 'default';
+            }
         }
+        this._policyLogged = false;
         this.defs = null;
         this.mem = {
             seen: new Map(),        // foreign entity id -> {q, r, ownerId, name, round, mobile}
@@ -145,6 +152,41 @@ export default class KestrelAI extends BaseManager {
     buildActionName(type) {
         if (!this.titles.has(type)) this.titles.set(type, `build ${this.helper.camelToTitle(type)}`.toLowerCase());
         return this.titles.get(type);
+    }
+
+    /**
+     * R1/R8: read the setup once at game start, derive the policy values that
+     * come from it, and log each derived value and config override with its
+     * source, so a result can be traced to a setting. Never throws: a bad
+     * read falls back to defaults with a warning (R7).
+     */
+    derivePolicy() {
+        if (this._policyLogged) return;
+        this._policyLogged = true;
+        try {
+            const P = this.player, gs = this.gameState;
+            const radius = Number(gs.hexGrid?.radius) || 0;
+            let barb = 'off';
+            const b = gs.settings?.barbarians;
+            if (b) barb = typeof b === 'string' ? b : JSON.stringify(b);
+            const units = P.getEntities().filter(e => !e.destroyed).map(e => e.name).sort();
+            const res = Object.entries(P.resources || {}).map(([k, v]) => `${k} ${Math.floor(v)}`).join('/');
+            this.log(`setup: map radius ${radius} | orders ${P.ordersPerTurn}/turn (max ${P.maxOrders}) | barbarians ${barb} | units ${units.join(', ') || 'none'} | resources ${res}`);
+            // The map-size army scale is the one derivation with bench evidence
+            // behind it (D/D2 sign flip across map sizes). Other constants stay
+            // at their defaults until a derivation has evidence.
+            const mas = this.mapArmyScale();
+            const masSrc = (this._cfgSrc.armyMapPower === 'config' || this._cfgSrc.armyMapMax === 'config') ? 'config override' : `derived: map radius ${radius || 'unknown'}`;
+            this.log(`policy: armyMapScale = ${+mas.toFixed(3)} (${masSrc})`);
+            const mx = this.maxMilitaryScore();
+            if (mx > 0) this.log(`policy: fighterRole = military score >= ${0.5 * mx} of catalog max ${mx} (derived: manifest capabilities)`);
+            else this.log('policy: fighterRole = every mobile attacker (catalog carries no military scores; fail-soft)');
+            for (const k of Object.keys(DEFAULT_CONFIG)) {
+                if (this._cfgSrc[k] === 'config') this.log(`policy: ${k} = ${this.cfg[k]} (config override)`);
+            }
+        } catch (err) {
+            this.log(`WARNING policy derivation failed, defaults in use: ${err?.message || err}`);
+        }
     }
 
     // ------------------------------------------------------------------ views
@@ -213,25 +255,37 @@ export default class KestrelAI extends BaseManager {
         this.rankRivals();
     }
 
-    /** A mobile, non-building unit that is meant to fight: strong hit, or a military score near the top (keeps assassins in, scouts out). */
+    /**
+     * A mobile unit meant to fight (R6): an attack capability, not a builder
+     * or repairer, and a military score in the top band of the loaded
+     * catalog. Roles come from manifest capabilities (score.military,
+     * buildables, repairables, the attack action), never a damage cut or an
+     * entity name, so a definition rebalance shifts choices instead of
+     * silently reclassifying a unit. Marauders (barbarians) carry no
+     * military score: not fighters to build, but still threats (see the
+     * enemy-power sum in desiredArmyPower). Fail soft (R7): a catalog with
+     * no military scores at all treats every mobile attacker as a fighter.
+     */
     isFighter(d) {
-        if (!d || !d.movement || d.buildables?.length || !(d.damage?.value > 0)) return false;
-        if (d.damage.value >= this.minArmyDamage()) return true;
-        if (this._maxMil === undefined) {
-            let mx = 0;
-            for (const x of Object.values(this.defs)) if (x.movement && !(x.buildables?.length) && x.damage?.value > 0) mx = Math.max(mx, x.score?.military || 0);
-            this._maxMil = mx;
-        }
-        return this._maxMil > 0 && (d.score?.military || 0) >= 0.5 * this._maxMil;
+        if (!d || !d.movement || d.buildables?.length || d.repairables?.length || !(d.damage?.value > 0)) return false;
+        const mx = this.maxMilitaryScore();
+        if (mx <= 0) return true;
+        return (d.score?.military || 0) >= 0.5 * mx;
     }
 
-    minArmyDamage() {
-        if (this._minDmg === undefined) {
+    /** Any mobile unit that can attack, whatever its role: the threat envelope. */
+    isAttacker(d) {
+        return !!(d && d.movement && !d.buildables?.length && d.damage?.value > 0);
+    }
+
+    /** Highest military score among mobile attackers in the loaded definitions (0 when the catalog carries none). */
+    maxMilitaryScore() {
+        if (this._maxMil === undefined) {
             let mx = 0;
-            for (const d of Object.values(this.defs)) if (d.movement && d.damage?.value > mx && !(d.buildables?.length)) mx = d.damage.value;
-            this._minDmg = Math.max(15, mx * 0.3);
+            for (const x of Object.values(this.defs || {})) if (this.isAttacker(x)) mx = Math.max(mx, x.score?.military || 0);
+            this._maxMil = mx;
         }
-        return this._minDmg;
+        return this._maxMil;
     }
 
     computeEconomy() {
@@ -291,7 +345,9 @@ export default class KestrelAI extends BaseManager {
         const P = this.player;
         if (!P || P.orders <= 0) return;
         if (!this.defs) this.loadStatic();
+        this.derivePolicy();
         this.failed = new Set();
+        this._relaxSaving = false;
         this.mem.claimed = new Set();
         this._dbgDone = false;
         this.pathCache = new Map();
@@ -322,7 +378,16 @@ export default class KestrelAI extends BaseManager {
                 c.priority = c.value / Math.max(1, c.orders);
                 if (!best || c.priority > best.priority) best = c;
             }
-            if (!best) break;
+            if (!best) {
+                // Nothing fits while the saving reserve holds. Idle orders convert at a poor
+                // rate, so spend the rest of this turn ignoring the reserve instead.
+                if (!this._relaxSaving && this.saving) {
+                    this._relaxSaving = true;
+                    this.log(`saving for ${this.saving.type} but nothing else fits the reserve; spending the rest of the turn anyway`);
+                    continue;
+                }
+                break;
+            }
             const before = P.orders;
             const tx = this.now();
             try {
@@ -444,9 +509,10 @@ export default class KestrelAI extends BaseManager {
     desiredArmyPower() {
         if (this._want && this._wantRound === this.gameState.currentRound) return this._want;
         let ref = 0;
-        for (const d of Object.values(this.defs)) if (this.isFighter(d)) ref = Math.max(ref, this.power(d, d.health));
+        for (const d of Object.values(this.defs)) if (this.isAttacker(d)) ref = Math.max(ref, this.power(d, d.health));
         let enemy = 0;
-        for (const f of this.foreign) if (f.mobile && this.isFighter(f.def)) enemy += this.power(f.def, f.hp);
+        // Fighters by role, plus any score-less attacker (marauders carry no military score): both threaten us.
+        for (const f of this.foreign) if (f.mobile && this.isAttacker(f.def) && (this.isFighter(f.def) || !(f.def.score?.military > 0))) enemy += this.power(f.def, f.hp);
         const round = this.gameState.currentRound;
         // the round-growth term is a budget, not a fixed power goal: affordable
         // power is the per-round budget (armyBudgetPerRound x round, in horizon-budget
@@ -565,13 +631,7 @@ export default class KestrelAI extends BaseManager {
             if (!(val > 0)) continue;
             if (!afford(d.spawnCost)) continue;
             if (!this.runwayOk(d, crit)) continue;
-            if (saving && saving.type !== t) {
-                // do not eat what the saved-for build needs unless this one produces it
-                const need = this.defs[saving.type].spawnCost;
-                let conflict = false;
-                for (const [r, v] of Object.entries(d.spawnCost)) if (need[r] && (stock[r] || 0) - v < need[r] && !(d.yields && d.yields[r])) conflict = true;
-                if (conflict && val < saving.val * 1.5) continue;
-            }
+            if (this.saveReserveBlocks(t, val)) continue;
             const b = this.pickBuilder(o.builders, d, t);
             if (!b) continue;
             const site = this.siteFor(b, t);
@@ -589,6 +649,18 @@ export default class KestrelAI extends BaseManager {
             });
         }
         if (this.cfg.verbose && this.gameState.currentRound % this.cfg.verbose === 0 && !this._dbgDone) { this._dbgDone = true; this.log(`options: ${dbg.join(' ')} | stock ${this.resNames.map(r => r + ' ' + Math.round(this.eco.stock[r]) + '/' + Math.round(this.eco.net[r])).join(' ')}`); }
+    }
+
+    /** True when building t now would eat into resources reserved for the saved-for build. */
+    saveReserveBlocks(t, val) {
+        const saving = this.saving;
+        if (!saving || saving.type === t || this._relaxSaving) return false;
+        const need = this.defs[saving.type].spawnCost;
+        const d = this.defs[t];
+        const stock = this.eco.stock;
+        let conflict = false;
+        for (const [r, v] of Object.entries(d.spawnCost || {})) if (need[r] && (stock[r] || 0) - v < need[r] && !(d.yields && d.yields[r])) conflict = true;
+        return conflict && val < saving.val * 1.5;
     }
 
     /** Total build charges left across our mobile builders. */
@@ -1084,8 +1156,10 @@ export default class KestrelAI extends BaseManager {
 
     // ------------------------------------------------------------------ exploration
     exploreCands(out) {
-        const explorers = this.mine.filter(u => u.active && u.mobile && u.move && u.ap >= 2 && !u.builds.size && !this.armyIds.has(u.id));
-        // fast, lightly armed units explore; army units explore only when no enemy is known and nothing else wants them
+        const explorers = this.mine.filter(u => u.active && u.mobile && u.move && u.ap >= 2 && !this.armyIds.has(u.id));
+        // any free mobile unit explores; builders with a build candidate almost always outvalue
+        // exploring, so they only scout when they would otherwise sit idle (poor starts, dead charges)
+
                 for (const u of explorers) {
             out.push({
                 kind: 'explore', key: `explore:${u.id}`, value: this.exploreMovePts(u.maxAp, u.def.sightRange), orders: 1,

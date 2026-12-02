@@ -184,6 +184,20 @@ export default class ApexAi extends FableAi {
             explore: this.cfg.guardExploreFactor,
         };
         this.apexBaseMilitaryBias = this.cfg.militaryBalanceBias;
+        // Threat deltas: how much each knob shifts when barbarians are
+        // enabled, measured against the base defaults. A barbarian threat
+        // adjusts the effect of the configured knobs, it does not replace
+        // the config — "defensive" in a threatened world means something
+        // different than in a peaceful one, but the configured value stays
+        // the anchor. With nothing configured the deltas reproduce today's
+        // threat values exactly. An explicitly-set Threat variant redefines
+        // its own delta (explicit threat minus base default), so both
+        // settings are honoured.
+        this.apexThreatDelta = {
+            guardShare: this.cfg.guardShareThreat - APEX_DEFAULTS.guardShare,
+            guardExploreFactor: this.cfg.guardExploreFactorThreat - APEX_DEFAULTS.guardExploreFactor,
+            militaryBalanceBias: this.cfg.militaryBalanceBiasThreat - APEX_DEFAULTS.militaryBalanceBias,
+        };
     }
 
     beginTurn() {
@@ -193,14 +207,22 @@ export default class ApexAi extends FableAi {
         // not persisted across turns: prices and opportunities change.
         this.apex.goal = null;
         const threatSetting = !!this.gameState.settings?.barbarians;
+        // The threat shift is a delta on the configured base, but the result
+        // must stay inside the valid range for each knob: a share and an
+        // exploration factor live in [0, 1], a build-value multiplier is
+        // never negative. Without the clamp an extreme explicit base could
+        // invert behaviour (e.g. guardExploreFactor 0 -> -0.4, bias 0 ->
+        // -0.5); the old min/max could not leave the range, so neither can
+        // the delta. The unthreatened branch keeps the configured value
+        // as-is, as before.
         this.cfg.guardShare = threatSetting
-            ? Math.max(this.apexBaseGuard.share, this.cfg.guardShareThreat)
+            ? clamp(this.apexBaseGuard.share + this.apexThreatDelta.guardShare, 0, 1)
             : this.apexBaseGuard.share;
         this.cfg.guardExploreFactor = threatSetting
-            ? Math.min(this.apexBaseGuard.explore, this.cfg.guardExploreFactorThreat)
+            ? clamp(this.apexBaseGuard.explore + this.apexThreatDelta.guardExploreFactor, 0, 1)
             : this.apexBaseGuard.explore;
         this.cfg.militaryBalanceBias = threatSetting
-            ? this.cfg.militaryBalanceBiasThreat
+            ? Math.max(0, this.apexBaseMilitaryBias + this.apexThreatDelta.militaryBalanceBias)
             : this.apexBaseMilitaryBias;
         if (this.cfg.orderValueFloor > 0) {
             const total = Math.max(1, this.player.score?.total || 0);
