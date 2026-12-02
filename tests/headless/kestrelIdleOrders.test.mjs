@@ -111,6 +111,29 @@ for (const r of relaxRounds) {
 }
 assert(/ALL CHECKS PASSED/.test(out), 'game completes');
 
+// Poor start (B1-style: settler + worker, thin resources): idle builders must
+// not park. The settler cannot afford a village for several turns; it should
+// explore, and no early turn should end with zero orders spent.
+const poorConfig = {
+  turns: 6,
+  mapSize: 48,
+  initialization: {
+    orders: { max: 6, perTurn: 5 },
+    startingResources: { food: 150, gems: 2, gold: 100, iron: 150, wood: 150 },
+    startingUnits: { settler: 1, worker: 1 },
+  },
+  barbarians: null,
+  players: [
+    { id: 1, name: 'Kestrel', color: '#e15759', controller: 'kestrel', controllerConfig: { logLevel: 3 } },
+    { id: 2, name: 'Standard', color: '#b07aa1', controller: 'standard' },
+  ],
+};
+const poor = runGame(poorConfig, '3400');
+assert(/EXPLORE settler/.test(poor), 'poor start: idle settler explores instead of parking');
+const earlyZero = [...poor.matchAll(/\[Kestrel Kestrel R([1-6])\] turn end: used 0 of/g)];
+assert(earlyZero.length === 0, `poor start: no zero-order turn in rounds 1-6${earlyZero.length ? ' (rounds: ' + earlyZero.map(m => m[1]).join(', ') + ')' : ''}`);
+assert(/ALL CHECKS PASSED/.test(poor), 'poor-start game completes');
+
 if (failed) {
   console.error(`\n${failed} assertion(s) failed`);
   process.exit(1);
