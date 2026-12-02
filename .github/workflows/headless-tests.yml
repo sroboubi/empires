@@ -51,6 +51,7 @@ jobs:
           npm run test:kestrel-roles
           npm run test:kestrel-idle-orders
           npm run test:kestrel-hazard-sites
+          npm run test:seat-rotation
 
       - name: Kestrel contact suite (map 24, forces march and attack code)
         working-directory: tests/headless

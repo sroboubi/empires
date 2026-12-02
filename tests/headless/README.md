@@ -449,6 +449,7 @@ generation randomness does not matter: the generated cells are saved.
 | `metrics.mjs` | Out-of-tree instrumentation: resource flows, kills/losses, chats/trades, barbarian stats, log capture |
 | `helperRouting.test.mjs` | Equivalence test for helper `getCellsArray`/`getNeighbors` routing through the hexGrid proxy (`npm run test:helper-routing`) |
 | `report.mjs` | Markdown renderers for suite summary, game reports, per-run detail, and logs |
+| `rotateSeats.mjs` | Adds a seat-rotation (`players`) axis to a matrix suite: cyclic Latin square so each controller plays every seat equally often. `node rotateSeats.mjs suite.tactical-matrix.json out.json --iterations 1`; `suite.tactical-matrix-rotated.json` is the result for the tactical matrix (`npm run test:seat-rotation`) |
 | `checkpoint.mjs` | Checkpoint/resume: round-end save payloads to disk, resume validation (see above) |
 | `repl.mjs` | Interactive REPL: step turns, inspect state, spawn entities, run AI manually |
 | `preload.mjs` | Node preload: installs `stubs.mjs`, then registers `loader.mjs` via `module.register()` (no deprecated `--experimental-loader` warning) |
