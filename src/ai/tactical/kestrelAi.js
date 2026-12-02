@@ -1148,8 +1148,10 @@ export default class KestrelAI extends BaseManager {
 
     // ------------------------------------------------------------------ exploration
     exploreCands(out) {
-        const explorers = this.mine.filter(u => u.active && u.mobile && u.move && u.ap >= 2 && !u.builds.size && !this.armyIds.has(u.id));
-        // fast, lightly armed units explore; army units explore only when no enemy is known and nothing else wants them
+        const explorers = this.mine.filter(u => u.active && u.mobile && u.move && u.ap >= 2 && !this.armyIds.has(u.id));
+        // any free mobile unit explores; builders with a build candidate almost always outvalue
+        // exploring, so they only scout when they would otherwise sit idle (poor starts, dead charges)
+
                 for (const u of explorers) {
             out.push({
                 kind: 'explore', key: `explore:${u.id}`, value: this.exploreMovePts(u.maxAp, u.def.sightRange), orders: 1,
