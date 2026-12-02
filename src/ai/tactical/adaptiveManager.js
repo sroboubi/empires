@@ -1176,7 +1176,11 @@ export class AdaptiveManager extends BaseManager {
                 allowed = this.hasOffensiveAdvantage(target, foreign);
                 reason = allowed ? 'offensive stance' : 'offensive stance (unfavorable local balance)';
             } else if (stance === 'defensive') {
-                allowed = engagementDistance <= this.config.threatRadius + 2;
+                // Defensive engagement also checks the local force balance,
+                // so offensivePowerRatio is consulted even with no directive
+                // (without one, only barbarians ever hold this stance).
+                allowed = engagementDistance <= this.config.threatRadius + 2
+                    && this.hasOffensiveAdvantage(target, foreign);
                 reason = 'defensive engagement range';
             } else if (stance === 'caution' || stance === 'neutral') {
                 // Neutral is below caution: no special targeting — never
