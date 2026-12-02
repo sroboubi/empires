@@ -25,7 +25,8 @@
     "test:suite:kestrel": "node --import ./preload.mjs ./tournament.mjs --config suite.kestrel.json",
     "test:suite:kestrel-contact": "node --import ./preload.mjs ./tournament.mjs --config suite.kestrel-contact.json",
     "test:suite:kestrel-bench": "node --import ./preload.mjs ./tournament.mjs --config suite.kestrel-bench.json",
-    "test:suite:opus-check": "node --import ./preload.mjs ./tournament.mjs --config suite.opus-check.json"
+    "test:suite:opus-check": "node --import ./preload.mjs ./tournament.mjs --config suite.opus-check.json",
+    "test:kestrel-policy": "node --import ./preload.mjs ./kestrelPolicy.test.mjs"
   },
   "keywords": [],
   "author": "",
