@@ -48,6 +48,7 @@ jobs:
           npm run test:find-path-golden
           npm run test:definitions-override
           npm run test:kestrel-policy
+          npm run test:kestrel-roles
 
       - name: Kestrel contact suite (map 24, forces march and attack code)
         working-directory: tests/headless

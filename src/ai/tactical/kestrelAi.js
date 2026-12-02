@@ -177,6 +177,9 @@ export default class KestrelAI extends BaseManager {
             const mas = this.mapArmyScale();
             const masSrc = (this._cfgSrc.armyMapPower === 'config' || this._cfgSrc.armyMapMax === 'config') ? 'config override' : `derived: map radius ${radius || 'unknown'}`;
             this.log(`policy: armyMapScale = ${+mas.toFixed(3)} (${masSrc})`);
+            const mx = this.maxMilitaryScore();
+            if (mx > 0) this.log(`policy: fighterRole = military score >= ${0.5 * mx} of catalog max ${mx} (derived: manifest capabilities)`);
+            else this.log('policy: fighterRole = every mobile attacker (catalog carries no military scores; fail-soft)');
             for (const k of Object.keys(DEFAULT_CONFIG)) {
                 if (this._cfgSrc[k] === 'config') this.log(`policy: ${k} = ${this.cfg[k]} (config override)`);
             }
@@ -251,25 +254,37 @@ export default class KestrelAI extends BaseManager {
         this.rankRivals();
     }
 
-    /** A mobile, non-building unit that is meant to fight: strong hit, or a military score near the top (keeps assassins in, scouts out). */
+    /**
+     * A mobile unit meant to fight (R6): an attack capability, not a builder
+     * or repairer, and a military score in the top band of the loaded
+     * catalog. Roles come from manifest capabilities (score.military,
+     * buildables, repairables, the attack action), never a damage cut or an
+     * entity name, so a definition rebalance shifts choices instead of
+     * silently reclassifying a unit. Marauders (barbarians) carry no
+     * military score: not fighters to build, but still threats (see the
+     * enemy-power sum in desiredArmyPower). Fail soft (R7): a catalog with
+     * no military scores at all treats every mobile attacker as a fighter.
+     */
     isFighter(d) {
-        if (!d || !d.movement || d.buildables?.length || !(d.damage?.value > 0)) return false;
-        if (d.damage.value >= this.minArmyDamage()) return true;
-        if (this._maxMil === undefined) {
-            let mx = 0;
-            for (const x of Object.values(this.defs)) if (x.movement && !(x.buildables?.length) && x.damage?.value > 0) mx = Math.max(mx, x.score?.military || 0);
-            this._maxMil = mx;
-        }
-        return this._maxMil > 0 && (d.score?.military || 0) >= 0.5 * this._maxMil;
+        if (!d || !d.movement || d.buildables?.length || d.repairables?.length || !(d.damage?.value > 0)) return false;
+        const mx = this.maxMilitaryScore();
+        if (mx <= 0) return true;
+        return (d.score?.military || 0) >= 0.5 * mx;
     }
 
-    minArmyDamage() {
-        if (this._minDmg === undefined) {
+    /** Any mobile unit that can attack, whatever its role: the threat envelope. */
+    isAttacker(d) {
+        return !!(d && d.movement && !d.buildables?.length && d.damage?.value > 0);
+    }
+
+    /** Highest military score among mobile attackers in the loaded definitions (0 when the catalog carries none). */
+    maxMilitaryScore() {
+        if (this._maxMil === undefined) {
             let mx = 0;
-            for (const d of Object.values(this.defs)) if (d.movement && d.damage?.value > mx && !(d.buildables?.length)) mx = d.damage.value;
-            this._minDmg = Math.max(15, mx * 0.3);
+            for (const x of Object.values(this.defs || {})) if (this.isAttacker(x)) mx = Math.max(mx, x.score?.military || 0);
+            this._maxMil = mx;
         }
-        return this._minDmg;
+        return this._maxMil;
     }
 
     computeEconomy() {
@@ -466,9 +481,10 @@ export default class KestrelAI extends BaseManager {
     desiredArmyPower() {
         if (this._want && this._wantRound === this.gameState.currentRound) return this._want;
         let ref = 0;
-        for (const d of Object.values(this.defs)) if (this.isFighter(d)) ref = Math.max(ref, this.power(d, d.health));
+        for (const d of Object.values(this.defs)) if (this.isAttacker(d)) ref = Math.max(ref, this.power(d, d.health));
         let enemy = 0;
-        for (const f of this.foreign) if (f.mobile && this.isFighter(f.def)) enemy += this.power(f.def, f.hp);
+        // Fighters by role, plus any score-less attacker (marauders carry no military score): both threaten us.
+        for (const f of this.foreign) if (f.mobile && this.isAttacker(f.def) && (this.isFighter(f.def) || !(f.def.score?.military > 0))) enemy += this.power(f.def, f.hp);
         const round = this.gameState.currentRound;
         this._want = Math.max(ref * 1.5, this.cfg.rivalPowerFactor * enemy, ref * this.cfg.armyPerRound * round);
         this._wantRound = round;
