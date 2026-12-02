@@ -64,3 +64,4 @@ jobs:
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/adjustedView.test.js')"
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/menu.test.js')"
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/strategic.test.js')"
+          node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/adaptive.test.js')"
