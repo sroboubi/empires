@@ -1,6 +1,6 @@
 {
   "name": "Tactical AI matrix (seat-rotated)",
-  "description": "Six tactical AIs in a free-for-all. 4 map sizes x 3 barbarian configurations x 5 seeds = 60 games, each capped at 200 turns. Seats rotated: 6 cyclic rotations so each controller plays every seat once per setting.",
+  "description": "Six tactical AIs in a free-for-all. 4 map sizes x 3 barbarian configurations x 5 seeds = 60 games, each capped at 200 turns. Seats rotated: 6 random Latin-square rotations (seed 1) so each controller plays every seat once per setting.",
   "outputDir": "results",
   "turns": 200,
   "iterations": 1,
@@ -128,66 +128,10 @@
     "players": [
       [
         {
-          "id": 1,
-          "name": "Adaptive",
-          "color": "#4e79a7",
-          "controller": "adaptive"
-        },
-        {
           "id": 2,
           "name": "Apex",
           "color": "#f28e2b",
           "controller": "apex"
-        },
-        {
-          "id": 4,
-          "name": "Entity",
-          "color": "#76b7b2",
-          "controller": "entity"
-        },
-        {
-          "id": 5,
-          "name": "Fable",
-          "color": "#59a14f",
-          "controller": "fable"
-        },
-        {
-          "id": 6,
-          "name": "Hark",
-          "color": "#edc948",
-          "controller": "hark"
-        },
-        {
-          "id": 7,
-          "name": "Kestrel",
-          "color": "#29ee22",
-          "controller": "kestrel"
-        }
-      ],
-      [
-        {
-          "id": 2,
-          "name": "Apex",
-          "color": "#f28e2b",
-          "controller": "apex"
-        },
-        {
-          "id": 4,
-          "name": "Entity",
-          "color": "#76b7b2",
-          "controller": "entity"
-        },
-        {
-          "id": 5,
-          "name": "Fable",
-          "color": "#59a14f",
-          "controller": "fable"
-        },
-        {
-          "id": 6,
-          "name": "Hark",
-          "color": "#edc948",
-          "controller": "hark"
         },
         {
           "id": 7,
@@ -196,112 +140,16 @@
           "controller": "kestrel"
         },
         {
-          "id": 1,
-          "name": "Adaptive",
-          "color": "#4e79a7",
-          "controller": "adaptive"
-        }
-      ],
-      [
-        {
-          "id": 4,
-          "name": "Entity",
-          "color": "#76b7b2",
-          "controller": "entity"
-        },
-        {
           "id": 5,
           "name": "Fable",
           "color": "#59a14f",
           "controller": "fable"
         },
         {
-          "id": 6,
-          "name": "Hark",
-          "color": "#edc948",
-          "controller": "hark"
-        },
-        {
-          "id": 7,
-          "name": "Kestrel",
-          "color": "#29ee22",
-          "controller": "kestrel"
-        },
-        {
           "id": 1,
           "name": "Adaptive",
           "color": "#4e79a7",
           "controller": "adaptive"
-        },
-        {
-          "id": 2,
-          "name": "Apex",
-          "color": "#f28e2b",
-          "controller": "apex"
-        }
-      ],
-      [
-        {
-          "id": 5,
-          "name": "Fable",
-          "color": "#59a14f",
-          "controller": "fable"
-        },
-        {
-          "id": 6,
-          "name": "Hark",
-          "color": "#edc948",
-          "controller": "hark"
-        },
-        {
-          "id": 7,
-          "name": "Kestrel",
-          "color": "#29ee22",
-          "controller": "kestrel"
-        },
-        {
-          "id": 1,
-          "name": "Adaptive",
-          "color": "#4e79a7",
-          "controller": "adaptive"
-        },
-        {
-          "id": 2,
-          "name": "Apex",
-          "color": "#f28e2b",
-          "controller": "apex"
-        },
-        {
-          "id": 4,
-          "name": "Entity",
-          "color": "#76b7b2",
-          "controller": "entity"
-        }
-      ],
-      [
-        {
-          "id": 6,
-          "name": "Hark",
-          "color": "#edc948",
-          "controller": "hark"
-        },
-        {
-          "id": 7,
-          "name": "Kestrel",
-          "color": "#29ee22",
-          "controller": "kestrel"
-        },
-        {
-          "id": 1,
-          "name": "Adaptive",
-          "color": "#4e79a7",
-          "controller": "adaptive"
-        },
-        {
-          "id": 2,
-          "name": "Apex",
-          "color": "#f28e2b",
-          "controller": "apex"
         },
         {
           "id": 4,
@@ -310,10 +158,10 @@
           "controller": "entity"
         },
         {
-          "id": 5,
-          "name": "Fable",
-          "color": "#59a14f",
-          "controller": "fable"
+          "id": 6,
+          "name": "Hark",
+          "color": "#edc948",
+          "controller": "hark"
         }
       ],
       [
@@ -324,6 +172,158 @@
           "controller": "kestrel"
         },
         {
+          "id": 4,
+          "name": "Entity",
+          "color": "#76b7b2",
+          "controller": "entity"
+        },
+        {
+          "id": 6,
+          "name": "Hark",
+          "color": "#edc948",
+          "controller": "hark"
+        },
+        {
+          "id": 5,
+          "name": "Fable",
+          "color": "#59a14f",
+          "controller": "fable"
+        },
+        {
+          "id": 2,
+          "name": "Apex",
+          "color": "#f28e2b",
+          "controller": "apex"
+        },
+        {
+          "id": 1,
+          "name": "Adaptive",
+          "color": "#4e79a7",
+          "controller": "adaptive"
+        }
+      ],
+      [
+        {
+          "id": 1,
+          "name": "Adaptive",
+          "color": "#4e79a7",
+          "controller": "adaptive"
+        },
+        {
+          "id": 5,
+          "name": "Fable",
+          "color": "#59a14f",
+          "controller": "fable"
+        },
+        {
+          "id": 7,
+          "name": "Kestrel",
+          "color": "#29ee22",
+          "controller": "kestrel"
+        },
+        {
+          "id": 2,
+          "name": "Apex",
+          "color": "#f28e2b",
+          "controller": "apex"
+        },
+        {
+          "id": 6,
+          "name": "Hark",
+          "color": "#edc948",
+          "controller": "hark"
+        },
+        {
+          "id": 4,
+          "name": "Entity",
+          "color": "#76b7b2",
+          "controller": "entity"
+        }
+      ],
+      [
+        {
+          "id": 4,
+          "name": "Entity",
+          "color": "#76b7b2",
+          "controller": "entity"
+        },
+        {
+          "id": 2,
+          "name": "Apex",
+          "color": "#f28e2b",
+          "controller": "apex"
+        },
+        {
+          "id": 1,
+          "name": "Adaptive",
+          "color": "#4e79a7",
+          "controller": "adaptive"
+        },
+        {
+          "id": 6,
+          "name": "Hark",
+          "color": "#edc948",
+          "controller": "hark"
+        },
+        {
+          "id": 7,
+          "name": "Kestrel",
+          "color": "#29ee22",
+          "controller": "kestrel"
+        },
+        {
+          "id": 5,
+          "name": "Fable",
+          "color": "#59a14f",
+          "controller": "fable"
+        }
+      ],
+      [
+        {
+          "id": 5,
+          "name": "Fable",
+          "color": "#59a14f",
+          "controller": "fable"
+        },
+        {
+          "id": 6,
+          "name": "Hark",
+          "color": "#edc948",
+          "controller": "hark"
+        },
+        {
+          "id": 4,
+          "name": "Entity",
+          "color": "#76b7b2",
+          "controller": "entity"
+        },
+        {
+          "id": 7,
+          "name": "Kestrel",
+          "color": "#29ee22",
+          "controller": "kestrel"
+        },
+        {
+          "id": 1,
+          "name": "Adaptive",
+          "color": "#4e79a7",
+          "controller": "adaptive"
+        },
+        {
+          "id": 2,
+          "name": "Apex",
+          "color": "#f28e2b",
+          "controller": "apex"
+        }
+      ],
+      [
+        {
+          "id": 6,
+          "name": "Hark",
+          "color": "#edc948",
+          "controller": "hark"
+        },
+        {
           "id": 1,
           "name": "Adaptive",
           "color": "#4e79a7",
@@ -348,10 +348,10 @@
           "controller": "fable"
         },
         {
-          "id": 6,
-          "name": "Hark",
-          "color": "#edc948",
-          "controller": "hark"
+          "id": 7,
+          "name": "Kestrel",
+          "color": "#29ee22",
+          "controller": "kestrel"
         }
       ]
     ]

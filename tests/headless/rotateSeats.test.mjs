@@ -4,7 +4,7 @@
 // checks the rotated suite expands into the games we expect.
 import { readFileSync } from 'fs';
 import assert from 'assert';
-import { cyclicRotations, rotateSuite } from './rotateSeats.mjs';
+import { cyclicRotations, randomRotations, adjacencyReport, rotateSuite } from './rotateSeats.mjs';
 
 const names = ['deepClone', 'isPlainObject', 'pathParts', 'isArrayIndex', 'setAtPath', 'matrixOptionLabel', 'slugify', 'expandMatrix'];
 const src = readFileSync(new URL('./tournament.mjs', import.meta.url), 'utf8');
@@ -27,8 +27,23 @@ for (let seat = 0; seat < n; seat++) {
 for (const r of rots) assert.deepEqual([...r.map(p => p.id)].sort(), suite.players.map(p => p.id).sort());
 assert.deepEqual(rots[0].map(p => p.id), suite.players.map(p => p.id), 'rotation 0 is the original order');
 
+// 1b. Random design: Latin square, deterministic per seed, and ordered neighbour pairs actually vary
+const rnd = randomRotations(suite.players, 1);
+assert.equal(rnd.length, n);
+for (let seat = 0; seat < n; seat++) assert.equal(new Set(rnd.map(r => r[seat].id)).size, n, 'random: each player once per seat');
+for (const r of rnd) assert.deepEqual([...r.map(p => p.id)].sort(), suite.players.map(p => p.id).sort());
+assert.deepEqual(randomRotations(suite.players, 1), rnd, 'same seed, same square');
+const cycRep = adjacencyReport(rots), rndRep = adjacencyReport(rnd);
+assert.equal(cycRep.distinctPairs, n, 'cyclic keeps the same n neighbour pairs in every run (the known limit)');
+assert.equal(cycRep.maxCount, n);
+assert(rndRep.distinctPairs > cycRep.distinctPairs, 'random covers more ordered neighbour pairs than cyclic');
+assert(rndRep.distinctPairs >= (n * (n - 1)) * 0.8, `random should cover most ordered pairs, got ${rndRep.distinctPairs}`);
+assert(rndRep.maxCount < cycRep.maxCount, 'no ordered pair dominates');
+assert.throws(() => rotateSuite(suite, { design: 'bogus' }), /design must be/);
+
 // 2. Suite transform
 const rotated = rotateSuite(suite, { iterations: 1 });
+assert(/random/.test(rotated.description));
 assert.equal(rotated.iterations, 1);
 assert.deepEqual(Object.keys(rotated.matrix), [...Object.keys(suite.matrix), 'players']);
 assert.deepEqual(suite.matrix.players, undefined, 'input suite not mutated');
@@ -53,4 +68,5 @@ for (const [k, v] of seatCount) assert.equal(v, per, `${k} should sit in each se
 assert.equal(seatCount.size, n * n);
 assert.equal(new Set(after.map(g => g.id)).size, after.length, 'game ids unique');
 
+console.log(`adjacency: cyclic ${cycRep.distinctPairs}/${cycRep.possiblePairs} pairs, random ${rndRep.distinctPairs}/${rndRep.possiblePairs} pairs (max ${rndRep.maxCount}).`);
 console.log(`rotateSeats tests passed. ${before.length} games -> ${after.length}; each controller in each seat ${per} times.`);
