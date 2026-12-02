@@ -92,6 +92,19 @@ const BARB = { q: 1, r: 0, ownerId: null, mobile: true, name: 'barbarian', def: 
   assert(!!site, 'all sites hazardous: still picks the least bad one');
 }
 
+// 7. observeAttacks records the attacker's cell, caps the count, and stamps the round.
+{
+  const ai = makeAi();
+  const att = { owner: { id: 9 }, q: 2, r: 3 };
+  ai.mem.attackedBy = new Map();
+  ai.gameState = { currentRound: 10, getEntityById: () => att };
+  ai.player = { id: 1, getHistoryRange: () => Array.from({ length: 6 }, () => ({ category: 'damaged', extra: { attackerId: 'x' } })) };
+  ai.observeAttacks(10);
+  const hz = ai.mem.hazard.get('2,3');
+  assert(hz && hz.round === 10, 'observeAttacks stores the attacker cell with the round');
+  assert(hz && hz.n === 3, 'hazard count is capped at 3');
+}
+
 if (failed) {
   console.error(`\n${failed} assertion(s) failed`);
   process.exit(1);

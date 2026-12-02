@@ -415,7 +415,7 @@ export default class KestrelAI extends BaseManager {
             if (att) {
                 this.mem.attackedBy.set(att.owner ? att.owner.id : null, round);
                 const hz = this.mem.hazard.get(K(att.q, att.r)) || { n: 0, round: 0 };
-                hz.n++;
+                hz.n = Math.min(3, hz.n + 1); // capped so one busy cell cannot zero a whole region
                 hz.round = round;
                 this.mem.hazard.set(K(att.q, att.r), hz);
             }
@@ -718,17 +718,16 @@ export default class KestrelAI extends BaseManager {
             for (const c of cands) {
                 const ck = K(c.cell.q, c.cell.r);
                 if (taken.has(ck)) continue;
-                // keep away from foreign structures (their zone of control and towers)
-                let near = false;
-                for (const s of this.mem.seen.values()) if (s.ownerId !== this.player.id && !s.mobile && hexDist(s.q, s.r, c.cell.q, c.cell.r) <= 3) { near = true; break; }
-                if (near) continue;
-                // hostile pressure: visible attackers nearby, plus remembered attack sites
-                // (barbarian raids); a building that dies to a chief pays nothing
-                let hostiles = 0;
+                // one pass over seen: keep away from foreign structures (their zone of control and towers),
+                // and count visible attackers nearby (a building that dies to a chief pays nothing)
+                let near = false, hostiles = 0;
                 for (const s of this.mem.seen.values()) {
-                    if (!s.mobile || s.ownerId === this.player.id || !this.isAttacker(s.def)) continue;
-                    if (hexDist(s.q, s.r, c.cell.q, c.cell.r) <= 3) hostiles++;
+                    if (s.ownerId === this.player.id || hexDist(s.q, s.r, c.cell.q, c.cell.r) > 3) continue;
+                    if (!s.mobile) { near = true; break; }
+                    if (this.isAttacker(s.def)) hostiles++;
                 }
+                if (near) continue;
+                // remembered attack sites (barbarian raids)
                 const roundNow = this.gameState.currentRound;
                 for (const [hk, hz] of this.mem.hazard) {
                     if (roundNow - hz.round > this.cfg.horizon) { this.mem.hazard.delete(hk); continue; }
