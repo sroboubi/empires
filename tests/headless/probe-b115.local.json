@@ -1,0 +1,41 @@
+{
+  "label": "b1-15",
+  "mapSize": 48,
+  "barbarians": null,
+  "winCondition": null,
+  "initialization": {
+    "orders": {
+      "max": 6,
+      "perTurn": 5
+    },
+    "startingResources": {
+      "food": 150,
+      "gems": 2,
+      "gold": 100,
+      "iron": 150,
+      "wood": 150
+    },
+    "startingUnits": {
+      "settler": 1,
+      "worker": 1
+    }
+  },
+  "players": [
+    {
+      "id": 1,
+      "name": "Kestrel",
+      "color": "#e15759",
+      "controller": "kestrel",
+      "controllerConfig": {
+        "logLevel": 3,
+        "verbose": 1
+      }
+    },
+    {
+      "id": 2,
+      "name": "Opus",
+      "color": "#b07aa1",
+      "controller": "opus"
+    }
+  ]
+}
