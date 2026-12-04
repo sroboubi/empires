@@ -412,7 +412,13 @@ export default class KestrelAI extends BaseManager {
             if (h.category !== 'damaged' || !h.extra?.attackerId) continue;
             this.recentAttackers.add(h.extra.attackerId);
             const att = gs.getEntityById(h.extra.attackerId);
-            if (att) this.mem.attackedBy.set(att.owner ? att.owner.id : null, round);
+            if (att) {
+                this.mem.attackedBy.set(att.owner ? att.owner.id : null, round);
+                const hz = this.mem.hazard.get(K(att.q, att.r)) || { n: 0, round: 0 };
+                hz.n = Math.min(3, hz.n + 1); // capped so one busy cell cannot zero a whole region
+                hz.round = round;
+                this.mem.hazard.set(K(att.q, att.r), hz);
+            }
         }
     }
 
@@ -712,10 +718,22 @@ export default class KestrelAI extends BaseManager {
             for (const c of cands) {
                 const ck = K(c.cell.q, c.cell.r);
                 if (taken.has(ck)) continue;
-                // keep away from foreign structures (their zone of control and towers)
-                let near = false;
-                for (const s of this.mem.seen.values()) if (s.ownerId !== this.player.id && hexDist(s.q, s.r, c.cell.q, c.cell.r) <= 3) { near = true; break; }
+                // one pass over seen: keep away from foreign structures (their zone of control and towers),
+                // and count visible attackers nearby (a building that dies to a chief pays nothing)
+                let near = false, hostiles = 0;
+                for (const s of this.mem.seen.values()) {
+                    if (s.ownerId === this.player.id || hexDist(s.q, s.r, c.cell.q, c.cell.r) > 3) continue;
+                    if (!s.mobile) { near = true; break; }
+                    if (this.isAttacker(s.def)) hostiles++;
+                }
                 if (near) continue;
+                // remembered attack sites (barbarian raids)
+                const roundNow = this.gameState.currentRound;
+                for (const [hk, hz] of this.mem.hazard) {
+                    if (roundNow - hz.round > this.cfg.horizon) { this.mem.hazard.delete(hk); continue; }
+                    const [hq, hr] = hk.split(',').map(Number);
+                    if (hexDist(hq, hr, c.cell.q, c.cell.r) <= 3) hostiles += hz.n;
+                }
                 let pathCost = 0;
                 const path = c.stage.path;
                 for (let i = 0; i < path.length; i++) pathCost += this.stepCost(b, path[i]);
@@ -725,7 +743,7 @@ export default class KestrelAI extends BaseManager {
                 const factor = (c.yield || 1) / baseYield;
                 let near2 = 0;
                 for (const st of this.structs) { const dd = hexDist(st.q, st.r, c.cell.q, c.cell.r); if (dd < 12) near2 += 1; }
-                const sc = (0.5 + 0.5 * (maxY > 0 ? (c.yield || 0) / maxY : 1)) / (1 + 0.9 * turns) * (1 + Math.min(near2, 6) * 0.03);
+                const sc = (0.5 + 0.5 * (maxY > 0 ? (c.yield || 0) / maxY : 1)) / (1 + 0.9 * turns) * (1 + Math.min(near2, 6) * 0.03) / (1 + hostiles);
                 if (!best || sc > best.sc) best = { cell: c.cell, stage: c.stage, turns, pathCost, factor, sc };
             }
         }
