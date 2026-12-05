@@ -49,7 +49,9 @@ export function progressStats(games, rounds = checkpointRounds(games)) {
       const players = Object.values(entry.players || {});
       const totals = players.map(totalOf).filter(v => v !== null);
       const sumAll = totals.reduce((a, b) => a + b, 0);
-      if (players.length < 2 || sumAll <= 0) continue;
+      // Count scored totals, not player entries: one missing score must not
+      // hand the remaining player a 100% share.
+      if (totals.length < 2 || sumAll <= 0) continue;
       for (const p of players) {
         const t = totalOf(p);
         if (t === null) continue;
@@ -86,7 +88,7 @@ export function renderProgress(games, rounds) {
   if (!stats.controllers.length || !used.length) return [];
   const head = (label) => `| ${[label, ...used.map(r => `R${r}`)].join(' | ')} |\n| ${['---', ...used.map(() => '---')].join(' | ')} |`;
   const lines = ['## Progress by round', ''];
-  lines.push('Mean share of the total score held by each controller at checkpoint rounds. Only games that reached the round count.');
+  lines.push('Mean share of the total score held by each controller at checkpoint rounds. Late rounds are conditional on survival: only games that reached the round count, so a game that ended early drops out and `n` falls. Compare late rounds only with that in mind.');
   lines.push('');
   lines.push(head('Controller'));
   for (const c of stats.controllers) {

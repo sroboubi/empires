@@ -14,11 +14,18 @@
  *   - win rate (outcome.winner) with a Wilson interval
  * and per pair of controllers:
  *   - probability of out-placing (higher final score; a tie counts half) with
- *     a stratified bootstrap interval, over games where both took part.
+ *     a Wilson interval on the half-tie win count, over games where both took
+ *     part. Wilson stays honest at 0/n and n/n (a percentile bootstrap would
+ *     print 100% (100-100)). These are exploratory: many pairs, no adjustment.
  *
- * Bootstrap resamples games with replacement inside each stratum, so a
+ * Score intervals resample games with replacement inside each stratum, so a
  * setting with many games cannot hide a setting with few. The generator is
  * seeded, so a report is reproducible.
+ *
+ * All intervals are WITHIN-SETTING. They describe the variability of the
+ * games that were pooled (seats, seeds). They say nothing about settings that
+ * were not run, and with one seed per setting they contain no seed-to-seed
+ * component.
  */
 
 const Z95 = 1.959964;
@@ -81,6 +88,7 @@ export function normalizeGames(games) {
     const winnerId = metrics.outcome?.winner ? String(metrics.outcome.winner.id) : null;
     out.push({
       cell: String(game.cell ?? ''),
+      seed: metrics.run?.seed ?? null,
       entries: players.map((p, i) => ({
         key: controllerKey(p),
         score: scoreOf(p),
@@ -181,11 +189,19 @@ export function pooledStats(games, { resamples = 2000, seed = 1 } = {}) {
     for (let j = i + 1; j < keys.length; j++) {
       const base = outPlace(records, keys[i], keys[j]);
       if (!base.n) continue;
-      const ci = percentileInterval(boots.map(b => outPlace(b, keys[i], keys[j]).p));
+      const ci = wilson(base.p * base.n, base.n);
       pairs.push({ a: keys[i], b: keys[j], n: base.n, p: base.p, lo: ci.lo, hi: ci.hi });
     }
   }
-  return { games: records.length, strata: strata.length, controllers, pairs };
+  const seeds = new Set(records.map(r => r.seed).filter(v => v !== null));
+  return {
+    games: records.length,
+    strata: strata.length,
+    seeds: seeds.size,
+    ruleWins: records.filter(r => r.entries.some(e => e.won)).length,
+    controllers,
+    pairs,
+  };
 }
 
 const pct1 = v => (v === null || v === undefined ? '—' : `${(v * 100).toFixed(1)}%`);
@@ -208,14 +224,24 @@ export function renderPooledStats(games, opts) {
   lines.push('## Pooled controller results');
   lines.push('');
   lines.push(
-    `${stats.games} finished games across ${stats.strata} setting${stats.strata === 1 ? '' : 's'}. ` +
+    `${stats.games} finished games across ${stats.strata} setting${stats.strata === 1 ? '' : 's'}, ` +
+    `${stats.seeds} distinct seed${stats.seeds === 1 ? '' : 's'}. ` +
     'Placement is by final total score (1 = best, ties share the rank). ' +
     'Score intervals are 95% bootstrap intervals resampling games inside each setting; ' +
-    'win rates use Wilson 95% intervals. Controllers are pooled across seats.'
+    'rule-win rates use Wilson 95% intervals. Controllers are pooled across seats.'
   );
   lines.push('');
+  lines.push(
+    '**All intervals are within-setting.** They cover the variability of the pooled games only (seat rotations and the seeds listed above). ' +
+    'With one seed per setting they contain no seed-to-seed component, and they say nothing about settings that were not run.'
+  );
+  lines.push('');
+  if (!stats.ruleWins) {
+    lines.push('No game ended by a win condition, so every rule-win rate is 0%. Use placement and score for comparisons.');
+    lines.push('');
+  }
   lines.push(mdTable(
-    ['Controller', 'Games', 'Mean placement', 'Mean score (95% CI)', 'Wins', 'Win rate (95% CI)'],
+    ['Controller', 'Games', 'Mean placement', 'Mean score (95% CI)', 'Rule wins', 'Rule-win rate (95% CI)'],
     stats.controllers.map(c => [
       c.key,
       c.games,
@@ -229,7 +255,7 @@ export function renderPooledStats(games, opts) {
   if (stats.pairs.length) {
     lines.push('### Pairwise probability of out-placing');
     lines.push('');
-    lines.push('P(row beats column) on final score in games where both played; a tie counts half. 95% bootstrap interval.');
+    lines.push('P(A beats B) on final score in games where both played; a tie counts half. 95% Wilson interval on the half-tie win count. Exploratory: these are many pairs with no multiple-comparison adjustment, so they are not gate-grade.');
     lines.push('');
     lines.push(mdTable(
       ['A', 'B', 'Games', 'P(A out-places B)', '95% CI'],
