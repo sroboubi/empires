@@ -77,9 +77,9 @@ const BARB = { q: 1, r: 0, ownerId: null, mobile: true, name: 'barbarian', def: 
   assert(site && site.cell.q === CELL_B.q && site.cell.r === CELL_B.r, 'remembered attack site redirects the build');
 }
 
-// 5. Hazard memory expires after the planning horizon (default 15).
+// 5. Hazard memory expires after the planning horizon (default 40 since #105).
 {
-  const ai = makeAi({ hazard: [[1, 0, { n: 1, round: 2 }]], round: 30 });
+  const ai = makeAi({ hazard: [[1, 0, { n: 1, round: 2 }]], round: 45 });
   const site = ai.siteFor(WORKER, 'lumberMill');
   assert(site && site.cell.q === CELL_A.q, 'expired hazard memory no longer redirects');
   assert(ai.mem.hazard.size === 0, 'expired hazard entries are purged');
