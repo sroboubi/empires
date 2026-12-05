@@ -4,9 +4,9 @@
  * Seat = index in the `players` array (ring placement in GameState, turn order in
  * endTurn). A suite that lists players in one fixed order gives every controller
  * the same seat in every game, so seat advantage and controller strength are
- * confounded. This adds a `players` axis to the suite matrix holding the cyclic
- * Latin square of the player list: in the N rotations each controller sits in each
- * seat exactly once.
+ * confounded. This adds a `players` axis to the suite matrix holding a Latin square
+ * of the player list (seeded random by default, cyclic as an option): in the N
+ * rotations each controller sits in each seat exactly once.
  *
  * Designs (--design):
  *   random (default)  seeded random Latin square, searched for ordered-neighbour coverage.
@@ -123,6 +123,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const design = dIdx >= 0 ? args.splice(dIdx, 2)[1] : 'random';
   const sIdx = args.indexOf('--seed');
   const seed = sIdx >= 0 ? Number(args.splice(sIdx, 2)[1]) : 1;
+  if (!Number.isFinite(seed)) { console.error('--seed must be a number'); process.exit(2); }
   const [inPath, outPath] = args;
   if (!inPath) { console.error('usage: node rotateSeats.mjs suite.json [out.json] [--iterations N] [--design random|cyclic] [--seed S]'); process.exit(2); }
   const out = rotateSuite(JSON.parse(readFileSync(inPath, 'utf8')), { iterations, design, seed });
