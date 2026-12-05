@@ -6,6 +6,42 @@
  * rendering is pure: no game modules are imported here.
  */
 
+import { renderPooledStats } from './stats.mjs';
+import { renderProgress } from './progress.mjs';
+
+/**
+ * Stratum for pooled statistics: the game setting, so seeds and seat rotations
+ * of the same setting share one stratum.
+ *
+ * - Matrix games: the matrix selection minus the literal `players` axis. That
+ *   axis is treated as a seat rotation (see rotateSeats.mjs). A suite that uses
+ *   `players` for different lineups would pool different settings, so do not.
+ * - Other games (for example one game per seed): the resolved settings minus
+ *   `players`, so games that differ only by seed pool into one stratum instead
+ *   of one stratum per game, which would collapse every interval.
+ */
+export function settingStratum(game) {
+  if (Array.isArray(game.matrixSelection) && game.matrixSelection.length) {
+    return game.matrixSelection
+      .filter(item => item.path !== 'players')
+      .map(item => `${item.path}=${item.label}`)
+      .join('; ') || 'matrix';
+  }
+  if (game.settings && typeof game.settings === 'object') {
+    const { players, ...rest } = game.settings;
+    return `settings:${stableJson(rest)}`;
+  }
+  return game.id;
+}
+
+function stableJson(value) {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value).sort().map(k => `${JSON.stringify(k)}:${stableJson(value[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(value);
+}
+
 function cell(value) {
   if (value === null || value === undefined) return '—';
   return String(value)
@@ -359,6 +395,18 @@ export function renderSummary({ suite, games, runsByGame, outputDir, startedAt, 
     aggregateRows
   ));
   lines.push('');
+
+  // Pooled statistics across all finished games (stats.mjs) and per-round
+  // progress from metrics.timeline (progress.mjs). Failed iterations are
+  // excluded exactly as in the tables above (metricsRuns).
+  const pooled = [];
+  for (const game of games) {
+    for (const metrics of metricsRuns(runsByGame[game.id] || [])) {
+      pooled.push({ cell: settingStratum(game), metrics, winCondition: game.settings?.winCondition });
+    }
+  }
+  lines.push(...renderPooledStats(pooled));
+  lines.push(...renderProgress(pooled));
 
   lines.push('## Setting averages');
   lines.push('');
