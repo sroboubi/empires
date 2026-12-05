@@ -6,6 +6,21 @@
  * rendering is pure: no game modules are imported here.
  */
 
+import { renderPooledStats } from './stats.mjs';
+import { renderProgress } from './progress.mjs';
+
+/**
+ * Stratum for pooled statistics: the game setting. A "players" matrix axis is a
+ * seat rotation, not a setting, so rotations of the same map and barbarian config
+ * share a stratum.
+ */
+export function settingStratum(game) {
+  return (game.matrixSelection || [])
+    .filter(item => item.path !== 'players')
+    .map(item => `${item.path}=${item.label}`)
+    .join('; ') || game.id;
+}
+
 function cell(value) {
   if (value === null || value === undefined) return '—';
   return String(value)
@@ -359,6 +374,18 @@ export function renderSummary({ suite, games, runsByGame, outputDir, startedAt, 
     aggregateRows
   ));
   lines.push('');
+
+  // Pooled statistics across all finished games (stats.mjs) and per-round
+  // progress from metrics.timeline (progress.mjs). Failed iterations are
+  // excluded exactly as in the tables above (metricsRuns).
+  const pooled = [];
+  for (const game of games) {
+    for (const metrics of metricsRuns(runsByGame[game.id] || [])) {
+      pooled.push({ cell: settingStratum(game), metrics, winCondition: game.settings?.winCondition });
+    }
+  }
+  lines.push(...renderPooledStats(pooled));
+  lines.push(...renderProgress(pooled));
 
   lines.push('## Setting averages');
   lines.push('');
