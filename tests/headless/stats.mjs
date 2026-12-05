@@ -226,7 +226,7 @@ export function renderPooledStats(games, opts) {
   lines.push(
     `${stats.games} finished games across ${stats.strata} setting${stats.strata === 1 ? '' : 's'}, ` +
     `${stats.seeds} distinct seed${stats.seeds === 1 ? '' : 's'}. ` +
-    'Placement is by final total score (1 = best, ties share the rank). ' +
+    'Placement is by final total score (1 = best, tied players get the average of their ranks). ' +
     'Score intervals are 95% bootstrap intervals resampling games inside each setting; ' +
     'rule-win rates use Wilson 95% intervals. Controllers are pooled across seats.'
   );
