@@ -29,7 +29,8 @@
     "test:kestrel-policy": "node --import ./preload.mjs ./kestrelPolicy.test.mjs",
     "test:kestrel-roles": "node --import ./preload.mjs ./kestrelRoles.test.mjs",
     "test:kestrel-idle-orders": "node --import ./preload.mjs ./kestrelIdleOrders.test.mjs",
-    "test:kestrel-hazard-sites": "node --import ./preload.mjs ./kestrelHazardSites.test.mjs"
+    "test:kestrel-hazard-sites": "node --import ./preload.mjs ./kestrelHazardSites.test.mjs",
+    "test:seat-rotation": "node ./rotateSeats.test.mjs"
   },
   "keywords": [],
   "author": "",
