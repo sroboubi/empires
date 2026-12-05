@@ -1,6 +1,6 @@
 {
   "name": "Tactical AI matrix (seat-rotated)",
-  "description": "Six tactical AIs in a free-for-all. 4 map sizes x 3 barbarian configurations x 5 seeds = 60 games, each capped at 200 turns. Seats rotated: 6 random Latin-square rotations (seed 1) so each controller plays every seat once per setting.",
+  "description": "Six tactical AIs in a free-for-all. 4 map sizes x 3 barbarian configurations x 6 seat rotations x 1 seed = 72 games, each capped at 200 turns. Seats rotated: 6 random Latin-square rotations (seed 1) so each controller plays every seat once per setting.",
   "outputDir": "results",
   "turns": 200,
   "iterations": 1,
