@@ -148,6 +148,9 @@ const sB = settingStratum({ id: 'seed-2', matrixSelection: null, seed: 2, settin
 assert.equal(sA, sB, 'seed-only difference is one stratum, key order does not matter');
 assert.notEqual(sA, settingStratum({ id: 'x', settings: { ...base, mapSize: 64 } }));
 assert.equal(settingStratum({ id: 'x', settings: { ...base, players: [1] } }), sA, 'players is a rotation, not a setting');
+// suite.resolved.json copies the seed into settings (tournament.mjs sets settings.seed per game)
+assert.equal(settingStratum({ id: 'r1', seed: 1000, settings: { ...base, seed: 1000 } }), sA, 'settings.seed does not split strata');
+assert.equal(settingStratum({ id: 'r2', seed: 1001, settings: { ...base, seed: 1001, players: [2] } }), sA);
 // ... and the interval does not collapse for such a suite
 const seedGames = [1, 2, 3, 4].map(sd => ({ cell: sA, metrics: game('', sd, { A: 100 + sd * 10, B: 50 }, 'A').metrics }));
 const sg = pooledStats(seedGames, { resamples: 400 });

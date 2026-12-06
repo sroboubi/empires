@@ -17,7 +17,7 @@ import { renderProgress } from './progress.mjs';
  *   axis is treated as a seat rotation (see rotateSeats.mjs). A suite that uses
  *   `players` for different lineups would pool different settings, so do not.
  * - Other games (for example one game per seed): the resolved settings minus
- *   `players`, so games that differ only by seed pool into one stratum instead
+ *   `players` and `seed`, so games that differ only by seed pool into one stratum instead
  *   of one stratum per game, which would collapse every interval.
  */
 export function settingStratum(game) {
@@ -28,7 +28,7 @@ export function settingStratum(game) {
       .join('; ') || 'matrix';
   }
   if (game.settings && typeof game.settings === 'object') {
-    const { players, ...rest } = game.settings;
+    const { players, seed, ...rest } = game.settings;
     return `settings:${stableJson(rest)}`;
   }
   return game.id;
