@@ -23,11 +23,20 @@ const svg = renderProgressSvg(games, { metric: 'share', title: 'Test chart' });
 assert(svg.startsWith('<svg') && svg.trimEnd().endsWith('</svg>'));
 assert(svg.includes('Test chart'));
 for (const name of ['Kestrel', 'Opus']) assert(svg.includes(`data-controller="${name}"`), `${name} line present`);
-assert(svg.includes('Dashed line'), 'survivorship note');
+assert(svg.includes('Dashed: under 90%'), 'survivorship note');
 assert(svg.includes('stroke-dasharray'), 'late rounds (1 of 3 games left) are dashed');
 assert((svg.match(/<polyline/g) || []).length >= 2);
 // Share values stay inside the plot: every y is between the top and bottom of the plot area
 for (const m of svg.matchAll(/points="([^"]+)"/g)) for (const pt of m[1].split(' ')) { const yy = Number(pt.split(',')[1]); assert(yy >= 36 - 1e-6 && yy <= 420 - 78 + 1e-6, `y in plot: ${yy}`); }
+
+// Two games, one ends early: the remaining half is already dashed (the mix of games changed)
+const two = [
+  { cell: 'a', metrics: { timeline: tl([1, 10, 20, 30], r => ({ A: r * 2, B: r })) } },
+  { cell: 'a', metrics: { timeline: tl([1, 10], r => ({ A: r, B: r })) } },
+];
+assert(renderProgressSvg(two).includes('stroke-dasharray'), 'one of two games left is dashed');
+// All games run the same length: nothing dashed
+assert(!renderProgressSvg([two[0], two[0]]).includes('stroke-dasharray'), 'full survival is solid');
 
 // Proximity needs a target; without one nothing is drawn
 assert(renderProgressSvg(games, { metric: 'proximity' }) !== null);

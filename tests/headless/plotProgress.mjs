@@ -12,7 +12,7 @@
  *            file, or from --target).
  *
  * Same survivorship rule as progress.mjs: a game only counts at rounds it
- * reached. A line turns dashed where fewer than half of the games in the
+ * reached. A line turns dashed where fewer than 90% of the games in the
  * chart still count, and a strip under the chart shows how many games remain.
  * No dependencies. renderProgressSvg() is pure and is what the test covers.
  */
@@ -76,7 +76,7 @@ export function renderProgressSvg(games, { metric = 'share', title = 'Progress b
       else if (run.length === 1) out.push(`<circle cx="${x(run[0].round).toFixed(1)}" cy="${y(run[0].v).toFixed(1)}" r="2.5" fill="${color}" data-controller="${esc(s.key)}"/>`);
     };
     for (const p of s.points) {
-      const d = p.n * 2 < nMax;
+      const d = p.n < 0.9 * nMax;
       if (dashed === null) dashed = d;
       if (d !== dashed) { const last = run[run.length - 1]; flush(); run = last ? [last] : []; dashed = d; }
       run.push(p);
@@ -95,7 +95,7 @@ export function renderProgressSvg(games, { metric = 'share', title = 'Progress b
     const n = nAt(r);
     out.push(`<rect x="${(x(r) - bw / 2).toFixed(1)}" y="${sy}" width="${bw.toFixed(1)}" height="${sh}" fill="#2f5d8a" opacity="${(0.12 + 0.88 * n / Math.max(1, nMax)).toFixed(2)}"/>`);
   }
-  out.push(`<text x="${L}" y="${sy + sh + 14}" fill="#555">darker = more games still running (max ${nMax}). Dashed line: fewer than half of the games remain.</text>`);
+  out.push(`<text x="${L}" y="${sy + sh + 14}" fill="#555">darker = more games still running (max ${nMax}). Dashed: under 90% of games remain.</text>`);
   out.push('</svg>');
   return out.join('\n');
 }
