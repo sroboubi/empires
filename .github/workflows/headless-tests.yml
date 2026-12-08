@@ -53,6 +53,7 @@ jobs:
           npm run test:kestrel-hazard-sites
           npm run test:seat-rotation
           npm run test:stats-report
+          npm run test:plot-progress
 
       - name: Kestrel contact suite (map 24, forces march and attack code)
         working-directory: tests/headless

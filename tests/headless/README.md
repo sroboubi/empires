@@ -453,6 +453,8 @@ generation randomness does not matter: the generated cells are saved.
 | `stats.mjs` | Pooled controller statistics for the suite summary: mean placement by final score, win rate with Wilson intervals, stratified bootstrap intervals on mean score, pairwise probability of out-placing |
 | `progress.mjs` | Per-round progress from `metrics.timeline`: score share at checkpoint rounds, win-rule proximity |
 | `statsReport.test.mjs` | Checks for `stats.mjs`, `progress.mjs` and their report sections (`npm run test:stats-report`) |
+| `plotProgress.mjs` | SVG line chart of score share (or win-rule proximity) at every recorded round, from a suite output directory: `node plotProgress.mjs <suite dir> --out progress.svg [--metric proximity] [--target N]`. Lines go dashed where fewer than half the games remain |
+| `plotProgress.test.mjs` | Checks for `plotProgress.mjs` (`npm run test:plot-progress`) |
 | `checkpoint.mjs` | Checkpoint/resume: round-end save payloads to disk, resume validation (see above) |
 | `repl.mjs` | Interactive REPL: step turns, inspect state, spawn entities, run AI manually |
 | `preload.mjs` | Node preload: installs `stubs.mjs`, then registers `loader.mjs` via `module.register()` (no deprecated `--experimental-loader` warning) |
