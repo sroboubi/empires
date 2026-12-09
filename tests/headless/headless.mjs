@@ -62,6 +62,7 @@ import { loadGameManifest } from '../../src/manifestLoader.js';
 import { readFileSync, existsSync, writeFileSync, mkdirSync, readdirSync } from 'fs';
 import path from 'path';
 import { saveCheckpoint, loadCheckpoint, resolveCheckpointPath, CHECKPOINT_FILE } from './checkpoint.mjs';
+import { resolveWinCondition } from './settings.mjs';
 import { GameMetricsCollector } from './metrics.mjs';
 import { createAiProxyProfiler } from './aiProxyProfiler.js';
 
@@ -411,7 +412,7 @@ async function main() {
     const settings = {
       players,
       initialization: cfg.initialization || ds.initialization || {},
-      winCondition: cfg.winCondition || ds.winCondition || null,
+      winCondition: resolveWinCondition(cfg.winCondition, ds.winCondition),
       barbarians: cfg.barbarians !== undefined ? cfg.barbarians : (ds.barbarians || null),
       llm: cfg.llm || null,
       autoSave: { enabled: false }, // no autosave in headless

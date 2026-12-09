@@ -51,8 +51,15 @@ jobs:
           npm run test:kestrel-roles
           npm run test:kestrel-idle-orders
           npm run test:kestrel-hazard-sites
+          npm run test:kestrel-diplomacy
+          npm run test:kestrel-valuation
           npm run test:seat-rotation
           npm run test:stats-report
+          npm run test:plot-progress
+
+      - name: Win-condition resolution (explicit null disables the rule)
+        working-directory: tests/headless
+        run: npm run test:win-condition
 
       - name: Kestrel contact suite (map 24, forces march and attack code)
         working-directory: tests/headless
@@ -62,10 +69,13 @@ jobs:
         run: |
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./tests/buildSiteIndex.test.js')"
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./tests/leaderAttributes.test.js')"
+          node --import=./tests/headless/preload.mjs --input-type=module -e "import('./tests/engineHelpers.test.js')"
+          node --import=./tests/headless/preload.mjs --input-type=module -e "import('./tests/saveManager.test.js')"
 
       - name: src/ai tests (via headless preload)
         run: |
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/markdown.test.js')"
+          node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/aiContract.test.js')"
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/chatEmote.test.js')"
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/adjustedView.test.js')"
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./src/ai/tests/menu.test.js')"
