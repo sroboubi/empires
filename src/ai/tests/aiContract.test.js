@@ -13,6 +13,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { BaseManager } from '../baseManager.js';
 import { DEFAULT_PROMPT_URLS } from '../llm/promptUrls.js';
 import KestrelAI from '../tactical/kestrelAi.js';
@@ -21,6 +22,8 @@ import ApexAi from '../tactical/apexAi.js';
 import OpusAI from '../tactical/opusAi.js';
 import { EntityCentricAI } from '../tactical/entityCentricAi.js';
 import { AdaptiveManager } from '../tactical/adaptiveManager.js';
+import { HarkManager } from '../tactical/harkManager.js';
+import { BigPickleManager } from '../tactical/bigPickle.js';
 import { SmartManager } from '../standard/smartManager.js';
 import { LlmBaseManager } from '../llm/llmBase.js';
 
@@ -70,10 +73,10 @@ await atest('default trade handling rejects politely and names the player', asyn
 });
 
 console.log('\n## every tactical AI implements the contract');
-const AIS = { KestrelAI, FableAi, ApexAi, OpusAI, EntityCentricAI, AdaptiveManager, SmartManager };
+const AIS = { KestrelAI, FableAi, ApexAi, OpusAI, EntityCentricAI, AdaptiveManager, SmartManager, HarkManager, BigPickleManager };
 function definedBelowBase(proto, name) {
     for (let o = proto; o && o !== BaseManager.prototype && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
-        if (Object.hasOwn(o, name)) return true;
+        if (Object.hasOwn(o, name) && typeof o[name] === 'function') return true;
     }
     return false;
 }
@@ -95,7 +98,7 @@ test('prompt URL keys are the five the harnesses use', () => {
     assert(Object.keys(DEFAULT_PROMPT_URLS).sort().join(',') === 'chat,chatSummation,command,menu,strategic', 'keys: ' + Object.keys(DEFAULT_PROMPT_URLS));
 });
 test('every default prompt URL is repo-relative and the file exists and is non-empty', () => {
-    const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..', '..');
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
     for (const [k, url] of Object.entries(DEFAULT_PROMPT_URLS)) {
         assert(url.startsWith('./src/ai/'), `${k} should live under ./src/ai/: ${url}`);
         const f = path.join(root, url);
