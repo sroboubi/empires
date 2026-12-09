@@ -54,6 +54,10 @@ jobs:
           npm run test:seat-rotation
           npm run test:stats-report
 
+      - name: Win-condition resolution (explicit null disables the rule)
+        working-directory: tests/headless
+        run: npm run test:win-condition
+
       - name: Kestrel contact suite (map 24, forces march and attack code)
         working-directory: tests/headless
         run: npm run test:suite:kestrel-contact

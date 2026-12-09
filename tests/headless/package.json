@@ -30,6 +30,7 @@
     "test:kestrel-roles": "node --import ./preload.mjs ./kestrelRoles.test.mjs",
     "test:kestrel-idle-orders": "node --import ./preload.mjs ./kestrelIdleOrders.test.mjs",
     "test:kestrel-hazard-sites": "node --import ./preload.mjs ./kestrelHazardSites.test.mjs",
+    "test:win-condition": "node --import ./preload.mjs ./winCondition.test.mjs",
     "test:seat-rotation": "node ./rotateSeats.test.mjs",
     "test:stats-report": "node ./statsReport.test.mjs"
   },
