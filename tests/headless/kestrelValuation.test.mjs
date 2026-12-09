@@ -66,9 +66,9 @@ function makeAi(over = {}) {
 {
   const ai = makeAi();
   const ref = ai.power(SWORD, 100);
-  assert(close(ai.desiredArmyPower(), Math.max(ref * 1.5, ref * 0.12 * 10)), 'desired army: floor of 1.5x the strongest unit when no rivals are visible');
+  assert(close(ai.desiredArmyPower(), Math.max(ref * 1.5, ref * ai.cfg.armyPerRound * 10)), 'desired army: floor of 1.5x the strongest unit when no rivals are visible');
   const ai2 = makeAi({ gameState: { currentRound: 100 } });
-  assert(close(ai2.desiredArmyPower(), ref * 0.12 * 100), 'desired army: grows with the round (armyPerRound)');
+  assert(close(ai2.desiredArmyPower(), ref * ai2.cfg.armyPerRound * 100), 'desired army: grows with the round (armyPerRound)');
   const ai3 = makeAi();
   ai3.foreign = [{ mobile: true, def: SWORD, hp: 100 }, { mobile: true, def: SWORD, hp: 100 }, { mobile: false, def: SWORD, hp: 100 }, { mobile: true, def: WORKER, hp: 30 }];
   assert(close(ai3.desiredArmyPower(), Math.max(ref * 1.5, 1.3 * 2 * ref)), 'desired army: 1.3x visible rival attackers; structures and builders ignored');
@@ -79,15 +79,14 @@ function makeAi(over = {}) {
   ai.armyBonus('sword');
   const want = ai.desiredArmyPower();
   const have = ai.power(SWORD, 100);
-  const expect = 0.1 * 1 * (1 - have / want) * 300 * (0.1 + Math.min(1, have / want));
+  const expect = ai.cfg.armyWeight * 1 * (1 - have / want) * 300 * (0.1 + Math.min(1, have / want));
   assert(close(ai.armyBonus('sword'), expect), 'armyBonus: armyWeight x scale x shortfall x T x (0.1 + unit share)');
   ai.army = [{ def: SWORD, hp: 100 }, { def: SWORD, hp: 100 }, { def: SWORD, hp: 100 }];
   assert(ai.armyBonus('sword') === 0, 'armyBonus: zero once the army meets the target');
-  const ai5 = makeAi(); const b0 = ai5.armyBonus('sword'); ai5.cfg.armyWeight = 0.2;
+  const ai5 = makeAi(); const b0 = ai5.armyBonus('sword'); ai5.cfg.armyWeight *= 2;
   assert(close(ai5.armyBonus('sword'), 2 * b0) && b0 > 0, 'armyBonus: linear in armyWeight');
-  const ai6 = makeAi(); const half = ai6.power(SWORD, 100) * 0.7; ai6.army = [{ def: SWORD, hp: 70 }];
+  const ai6 = makeAi(); ai6.army = [{ def: SWORD, hp: 70 }];
   assert(ai6.armyBonus('sword') < makeAi().armyBonus('sword'), 'armyBonus: smaller shortfall means smaller bonus');
-  void half;
 }
 // --- saveReserveBlocks ---
 {
@@ -115,15 +114,19 @@ function makeAi(over = {}) {
   ai.eco.net = { wood: -5, food: 2 };
   ai.eco.stock = { wood: 100, food: 100 };
   const hut = { spawnCost: { wood: 20 } };
-  // after = -5; left = 80; safetyRunway 6 -> 80 - 30 = 50 >= 0
+  // expectations derive from cfg so a defaults change does not break them
+  const R = ai.cfg.safetyRunway, B = ai.cfg.builderRunway;
+  assert(R > B && B >= 0, 'runway: safetyRunway is longer than builderRunway');
+  const at = (left) => { ai.eco.stock.wood = 20 + left; }; // cost 20, net after = -5
+  at(R * 5 + 10);
   assert(ai.runwayOk(hut) === true, 'runway: enough stock for the safety runway is fine');
-  ai.eco.stock.wood = 40; // left 20 - 30 < 0
+  at(R * 5 - 10); // runs out inside the safety runway
   assert(ai.runwayOk(hut) === false, 'runway: stock that runs out inside the safety runway fails');
   assert(ai.runwayOk({ spawnCost: { food: 5 } }) === true, 'runway: an unrelated shortage does not freeze the build');
   const builder = { movement: 3, buildables: ['farm'], spawnCost: { wood: 20 } };
-  ai.eco.stock.wood = 70; // left 50; 50 - 6*5 = 20 ok for safety; builder runway 2 -> 40
+  at(B * 5 + 10); // enough for the builder runway
   assert(ai.runwayOk(builder) === true, 'runway: builders only need the short builderRunway');
-  ai.eco.stock.wood = 30; // left 10; safety: 10-30<0 ; builder 10-10 = 0 ok
+  at(B * 5); // exactly the builder runway: passes a builder, fails a hut
   assert(ai.runwayOk(hut) === false && ai.runwayOk(builder) === true, 'runway: the same stock fails a hut but passes a builder');
   assert(ai.runwayOk({ spawnCost: { wood: 20 }, yields: { wood: 5 } }) === true, 'runway: yield that restores net >= 0 passes');
   assert(ai.runwayOk({ spawnCost: { wood: 20 }, maintenance: { wood: 1 } }) === false, 'runway: maintenance counts against the net rate');
