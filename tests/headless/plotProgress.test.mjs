@@ -29,7 +29,7 @@ assert((svg.match(/<polyline/g) || []).length >= 2);
 // Share values stay inside the plot: every y is between the top and bottom of the plot area
 for (const m of svg.matchAll(/points="([^"]+)"/g)) for (const pt of m[1].split(' ')) { const yy = Number(pt.split(',')[1]); assert(yy >= 36 - 1e-6 && yy <= 420 - 78 + 1e-6, `y in plot: ${yy}`); }
 
-// Two games, one ends early: the remaining half is already dashed (the mix of games changed)
+// Two games, one ends early: one remaining game is below the 90% threshold
 const two = [
   { cell: 'a', metrics: { timeline: tl([1, 10, 20, 30], r => ({ A: r * 2, B: r })) } },
   { cell: 'a', metrics: { timeline: tl([1, 10], r => ({ A: r, B: r })) } },

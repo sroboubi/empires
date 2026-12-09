@@ -69,7 +69,7 @@ export function renderProgressSvg(games, { metric = 'share', title = 'Progress b
   out.push(`<text x="14" y="${T + plotH / 2}" transform="rotate(-90 14 ${T + plotH / 2})" text-anchor="middle" fill="#555">${metric === 'share' ? 'mean share of total score' : 'mean total / score target'}</text>`);
   series.forEach((s, i) => {
     const color = COLORS[i % COLORS.length];
-    // split into solid and dashed runs by whether at least half of the games still count
+    // split into solid and dashed runs by whether at least 90% of the games still count
     let run = [], dashed = null;
     const flush = () => {
       if (run.length > 1) out.push(`<polyline fill="none" stroke="${color}" stroke-width="2"${dashed ? ' stroke-dasharray="5 4" opacity="0.7"' : ''} data-controller="${esc(s.key)}" points="${run.map(p => `${x(p.round).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')}"/>`);
