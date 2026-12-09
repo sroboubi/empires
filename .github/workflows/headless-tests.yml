@@ -70,6 +70,7 @@ jobs:
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./tests/buildSiteIndex.test.js')"
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./tests/leaderAttributes.test.js')"
           node --import=./tests/headless/preload.mjs --input-type=module -e "import('./tests/engineHelpers.test.js')"
+          node --import=./tests/headless/preload.mjs --input-type=module -e "import('./tests/saveManager.test.js')"
 
       - name: src/ai tests (via headless preload)
         run: |
