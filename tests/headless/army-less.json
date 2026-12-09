@@ -14,7 +14,10 @@
   "perRunReports": false,
   "logPatterns": [],
   "defaults": {
-    "winCondition": null,
+    "winCondition": {
+      "absoluteScore": 0,
+      "relativeScore": 0
+    },
     "initialization": {
       "orders": {
         "max": 6,
