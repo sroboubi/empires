@@ -57,6 +57,10 @@ jobs:
           npm run test:stats-report
           npm run test:plot-progress
 
+      - name: Win-condition resolution (explicit null disables the rule)
+        working-directory: tests/headless
+        run: npm run test:win-condition
+
       - name: Kestrel contact suite (map 24, forces march and attack code)
         working-directory: tests/headless
         run: npm run test:suite:kestrel-contact

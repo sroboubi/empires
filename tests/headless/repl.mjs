@@ -22,6 +22,7 @@
  */
 import { GameState } from '../../src/gameState.js';
 import { loadGameManifest } from '../../src/manifestLoader.js';
+import { resolveWinCondition } from './settings.mjs';
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import readline from 'readline';
 
@@ -40,7 +41,7 @@ async function setup(configPath) {
   settings = {
     players,
     initialization: cfg.initialization || ds.initialization || {},
-    winCondition: cfg.winCondition || ds.winCondition || null,
+    winCondition: resolveWinCondition(cfg.winCondition, ds.winCondition),
     barbarians: cfg.barbarians !== undefined ? cfg.barbarians : (ds.barbarians || null),
     llm: cfg.llm || null,
     autoSave: { enabled: false },
