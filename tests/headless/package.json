@@ -29,6 +29,7 @@
     "test:kestrel-policy": "node --import ./preload.mjs ./kestrelPolicy.test.mjs",
     "test:kestrel-roles": "node --import ./preload.mjs ./kestrelRoles.test.mjs",
     "test:kestrel-idle-orders": "node --import ./preload.mjs ./kestrelIdleOrders.test.mjs",
+    "test:kestrel-builder-fallback": "node --import ./preload.mjs ./kestrelBuilderFallback.test.mjs",
     "test:kestrel-hazard-sites": "node --import ./preload.mjs ./kestrelHazardSites.test.mjs",
     "test:kestrel-diplomacy": "node --import ./preload.mjs ./kestrelDiplomacy.test.mjs",
     "test:kestrel-valuation": "node --import ./preload.mjs ./kestrelValuation.test.mjs",
