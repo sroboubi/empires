@@ -610,10 +610,9 @@ export default class KestrelAI extends BaseManager {
             if (!afford(d.spawnCost)) continue;
             if (!this.runwayOk(d, crit)) continue;
             if (this.saveReserveBlocks(t, val)) continue;
-            const b = this.pickBuilder(o.builders, d, t);
-            if (!b) continue;
-            const site = this.siteFor(b, t);
-            if (!site) continue;
+            const placement = this.pickBuildPlacement(o.builders, t);
+            if (!placement) continue;
+            const { builder: b, site } = placement;
             if (this.mem.plans.get(b.id)?.type === t && this.gameState.currentRound - this.mem.plans.get(b.id).round <= 3) val *= 1.4;
             // site quality (adjacent natural resources) scales the yield part; walking costs time
             val += o.g.yieldPts * (site.factor - 1) * Math.sign(val);
@@ -676,8 +675,8 @@ export default class KestrelAI extends BaseManager {
         return true;
     }
 
-    pickBuilder(builders, d, type) {
-        let best = null, bs = -Infinity;
+    pickBuildPlacement(builders, type) {
+        const ranked = [];
         for (const b of builders) {
             if (b.mobile && b.ap < Math.max(1.5, b.maxAp * 0.3)) continue;
             const plan = this.mem.plans.get(b.id);
@@ -687,9 +686,15 @@ export default class KestrelAI extends BaseManager {
             let s = b.mobile ? b.ap : 3;
             if (fresh) s += 20;
             if (this.armyIds.has(b.id)) s -= 5;
-            if (s > bs) { bs = s; best = b; }
+            ranked.push({ builder: b, score: s });
         }
-        return best;
+        // Keep input order on ties and stop at the first eligible builder with a site.
+        ranked.sort((a, b) => b.score - a.score);
+        for (const { builder } of ranked) {
+            const site = this.siteFor(builder, type);
+            if (site) return { builder, site };
+        }
+        return null;
     }
 
     stepCost(u, cell) {

@@ -51,6 +51,7 @@ jobs:
           npm run test:kestrel-roles
           npm run test:kestrel-idle-orders
           npm run test:kestrel-hazard-sites
+          npm run test:kestrel-builder-fallback
           npm run test:kestrel-diplomacy
           npm run test:kestrel-valuation
           npm run test:seat-rotation
