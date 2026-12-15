@@ -62,6 +62,10 @@ jobs:
         working-directory: tests/headless
         run: npm run test:win-condition
 
+      - name: Build-site search matches the previous implementation in real games (#128)
+        working-directory: tests/headless
+        run: npm run test:build-site-search
+
       - name: Kestrel contact suite (map 24, forces march and attack code)
         working-directory: tests/headless
         run: npm run test:suite:kestrel-contact
