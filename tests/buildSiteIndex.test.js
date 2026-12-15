@@ -351,5 +351,82 @@ test('treasure on a cell does not affect potentials (kind filter)', () => {
     assertEquivalent(helper, gameState, builder, 'forge', 10, 'post-treasure-pickup candidates');
 });
 
+// --- minSeparation pruning (issue #128) ------------------------------------
+// The new code reads separating entities' coordinates once and drops those
+// at distance >= maxDistance + sep from the builder. These pin the boundary
+// and the odd inputs against the reference full scan.
+
+test('minSeparation: entities just inside / on / beyond the prune boundary match reference', () => {
+    const grid = makeGrid(12);
+    // barracks next to villages: sep = max(3, 4) = 4; maxDistance 3 -> prune at >= 7.
+    const entities = [
+        { id: 61, name: 'village', q: 6, r: 0 },    // distance 6: can reject cells at distance 3
+        { id: 62, name: 'village', q: -7, r: 0 },   // distance 7: exactly on the boundary
+        { id: 63, name: 'village', q: 0, r: -6 },   // distance 6
+        { id: 64, name: 'village', q: 0, r: 9 },    // distance 9: far
+        { id: 65, name: 'swordsman', q: 2, r: 0 },  // no minSeparation: never rejects
+    ];
+    const gameState = makeGameState(grid, entities);
+    const helper = new AiHelper(gameState);
+    const builder = makeBuilder(grid);
+    for (const radius of [0, 1, 2, 3, 4, 6, 10]) {
+        assertEquivalent(helper, gameState, builder, 'barracks', radius, `barracks radius ${radius}`);
+        assertEquivalent(helper, gameState, builder, 'village', radius, `village radius ${radius}`);
+    }
+    const got = summarize(helper.findBuildCandidates(gameState, builder, 'barracks', 3));
+    assert(!got.candidates.some(c => c.q === 3 && c.r === 0), 'cell 3 from the village at distance 6 is rejected');
+});
+
+test('minSeparation: builder off-center and many far entities match reference', () => {
+    const grid = makeGrid(14);
+    const entities = [];
+    let id = 100;
+    for (const c of grid.getCellsArray()) {
+        if ((c.q * 7 + c.r * 3) % 11 === 0) entities.push({ id: id++, name: id % 2 ? 'village' : 'barracks', q: c.q, r: c.r });
+    }
+    const gameState = makeGameState(grid, entities);
+    const helper = new AiHelper(gameState);
+    const builder = makeBuilder(grid, { q: 4, r: -1 });
+    assert(!gameState.getEntityAt(4, -1), 'builder cell is free');
+    for (const radius of [2, 5, 8]) {
+        assertEquivalent(helper, gameState, builder, 'barracks', radius, `dense barracks radius ${radius}`);
+        assertEquivalent(helper, gameState, builder, 'village', radius, `dense village radius ${radius}`);
+    }
+});
+
+test('minSeparation: entity coordinates come from e.cell when present, as before', () => {
+    const grid = makeGrid(8);
+    // q/r disagree with cell on purpose: the old code used e.cell || e.
+    const village = { id: 71, name: 'village', q: -6, r: 0, cell: grid.getCell(2, 0) };
+    const gameState = makeGameState(grid, [village]);
+    const helper = new AiHelper(gameState);
+    const builder = makeBuilder(grid);
+    assertEquivalent(helper, gameState, builder, 'village', 3, 'village with e.cell');
+    assertEquivalent(helper, gameState, builder, 'barracks', 2, 'barracks with e.cell');
+});
+
+test('minSeparation: entity without coordinates never rejects, as before', () => {
+    const grid = makeGrid(6);
+    const entities = [{ id: 81, name: 'village' }, { id: 82, name: 'barracks', q: undefined, r: undefined }];
+    const gameState = makeGameState(grid, entities);
+    const helper = new AiHelper(gameState);
+    const builder = makeBuilder(grid);
+    const got = assertEquivalent(helper, gameState, builder, 'village', 4, 'coordless entities');
+    assert(got.candidates.length > 0, 'coordless entities reject nothing');
+});
+
+test('minSeparation: unbounded maxDistance keeps every entity and matches reference', () => {
+    const grid = makeGrid(7);
+    const entities = [
+        { id: 91, name: 'village', q: 5, r: 0 },
+        { id: 92, name: 'barracks', q: -4, r: 4 },
+    ];
+    const gameState = makeGameState(grid, entities);
+    const helper = new AiHelper(gameState);
+    const builder = makeBuilder(grid);
+    assertEquivalent(helper, gameState, builder, 'village', Infinity, 'village radius Infinity');
+    assertEquivalent(helper, gameState, builder, 'barracks', Infinity, 'barracks radius Infinity');
+});
+
 console.log(`\nbuildSiteIndex: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);
