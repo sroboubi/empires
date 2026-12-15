@@ -447,15 +447,31 @@ export class AiHelper {
             : () => true;
 
         // minSeparation: only entities that themselves carry a
-        // minSeparation can reject a site — precompute that (usually short)
-        // list once per query instead of scanning every entity per cell.
+        // minSeparation can reject a site — precompute that list once per
+        // query instead of scanning every entity per cell. Late in a game
+        // the list holds hundreds of entities, and through the AI proxy
+        // every coordinate read is a trap, so read each entity's coordinates
+        // once into a plain { q, r, sep } record (issue #128).
+        //
+        // Every cell searched below lies within maxDistance of the builder
+        // (the disk from _diskCells), so by the triangle inequality an
+        // entity at distance >= maxDistance + sep from the builder is at
+        // least sep away from every searched cell and can never reject one:
+        // drop it. Only prune when _diskCells really returns a disk (a
+        // finite, non-negative radius); otherwise keep every entity.
         const reqSep = (spawnConditions && typeof spawnConditions.minSeparation === 'number')
             ? spawnConditions.minSeparation : null;
-        const sepEntities = [];
+        const sepRecords = [];
         if (reqSep !== null) {
+            const center = { q: sourceEntity.q, r: sourceEntity.r };
+            const prune = Number.isFinite(maxDistance) && maxDistance >= 0;
             for (const e of gameState.entities || []) {
                 const eSep = manifestEntities[e.name]?.spawnConditions?.minSeparation;
-                if (typeof eSep === 'number') sepEntities.push({ e, eSep });
+                if (typeof eSep !== 'number') continue;
+                const ec = e.cell || e;
+                const rec = { q: ec.q, r: ec.r, sep: Math.max(reqSep, eSep) };
+                if (prune && HexGrid.distance(center, rec) >= maxDistance + rec.sep) continue;
+                sepRecords.push(rec);
             }
         }
 
@@ -475,8 +491,9 @@ export class AiHelper {
                 }
                 if (reqSep !== null) {
                     let ok = true;
-                    for (const { e, eSep } of sepEntities) {
-                        if (this.distance(cell, e) < Math.max(reqSep, eSep)) {
+                    const cc = cell.cell || cell; // as this.distance() reads it
+                    for (const s of sepRecords) {
+                        if (HexGrid.distance(cc, s) < s.sep) {
                             ok = false;
                             break;
                         }
