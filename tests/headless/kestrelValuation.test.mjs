@@ -62,6 +62,49 @@ function makeAi(over = {}) {
   assert(close(ai.scorePts(50, 100), (300 / 3) * (0.5 + 1)), 'scorePts: (T/3) x (military/M + economic/E)');
   assert(ai.scorePts(undefined, undefined) === 0, 'scorePts: missing scores count as 0');
 }
+// --- directive focus ---
+{
+  const ai = makeAi();
+  // Read focus through the turn entry point without executing actions.
+  ai.player = { ...player, orders: 1, controller: { config: {} }, exploredCells: new Set() };
+  ai.cfg.reserveOrders = 1;
+  ai.opt = 5; ai.budgetPts = 100;
+  ai.derivePolicy = () => {};
+  ai.observeAttacks = () => {};
+  ai.unexploredFrac = () => 1;
+  ai.defs = { military: { score: { military: 10 } }, economy: { score: { economic: 10 } } };
+  const values = () => [ai.typeGain('military').value, ai.typeGain('economy').value, ai.exploreMovePts(6, 5)];
+  await ai.processTurn();
+  const [military, economy, exploration] = values();
+  assert(military === economy, 'equivalent military and economy builds tie without focus');
+  ai.player.controller.config.directive = { focus: 'military', stance: { 2: 'neutral' } };
+  await ai.processTurn();
+  const [militaryFocused, militaryEconomy, militaryExplore] = values();
+  assert(militaryFocused > military && militaryEconomy === economy && militaryExplore === exploration,
+    'military focus prefers the military build without changing economy or exploration');
+  assert(ai.stanceOf(2) === 'neutral' && ai.scorePts(10, 0) === 10,
+    'focus leaves stance and shared score valuation unchanged');
+  ai.player.controller.directive = { focus: 'economy', stance: { 2: 'neutral' } };
+  await ai.processTurn();
+  const [economyMilitary, economyFocused, economyExplore] = values();
+  assert(economyFocused > economy && economyMilitary === military && economyExplore === exploration,
+    'director economy focus takes precedence and prefers the economy build');
+  ai.player.controller.directive.focus = 'exploration';
+  await ai.processTurn();
+  const [exploreMilitary, exploreEconomy, exploreFocused] = values();
+  assert(exploreFocused > exploration && exploreMilitary === military && exploreEconomy === economy,
+    'exploration focus increases the value of revealing new cells only');
+  for (const focus of ['balanced', 'unknown', undefined]) {
+    ai.player.controller.directive = { focus };
+    await ai.processTurn();
+    assert(values().every((value, i) => value === [military, economy, exploration][i]),
+      `focus ${focus}: valuations use the default weights`);
+  }
+  ai.player.controller = { config: {} };
+  await ai.processTurn();
+  assert(values().every((value, i) => value === [military, economy, exploration][i]),
+    'removing a directive restores default weights on the next turn');
+}
 // --- desiredArmyPower / armyBonus ---
 {
   const ai = makeAi();

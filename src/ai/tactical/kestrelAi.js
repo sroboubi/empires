@@ -52,6 +52,7 @@ const DEFAULT_CONFIG = {
     reserveOrders: 0,       // orders kept back (never spent)
     minCharges: 12,         // below this many build charges left across builders, another builder is valued (8-seed map-48 bench: 252 -> 265)
     capacityBoost: 1,
+    focusBoost: 2,          // explicit directive: multiply our marginal value for the focused score pillar
     noDirectiveStance: 'offensive', // stance toward rivals when no director/config directive exists
     marchMinUnits: 4,       // army size before it marches out
     gatherRadius: 5,        // units further than this from the army centroid wait to regroup
@@ -332,6 +333,10 @@ export default class KestrelAI extends BaseManager {
     // ------------------------------------------------------------------ valuation helpers
     scorePts(sm, se) { return (this.T / 3) * ((sm || 0) / this.M + (se || 0) / this.E); }
 
+    focusWeight(pillar) {
+        return this.directiveFocus === pillar ? Math.max(1, this.cfg.focusBoost) : 1;
+    }
+
     resFrac(bundle) {
         let f = 0;
         for (const [r, v] of Object.entries(bundle || {})) if (this.eco.S[r] !== undefined) f += v / this.eco.S[r];
@@ -342,6 +347,7 @@ export default class KestrelAI extends BaseManager {
     async processTurn() {
         const P = this.player;
         if (!P || P.orders <= 0) return;
+        this.directiveFocus = this.getDirective()?.focus;
         if (!this.defs) this.loadStatic();
         this.derivePolicy();
         this.failed = new Set();
@@ -427,7 +433,11 @@ export default class KestrelAI extends BaseManager {
         const d = this.defs[type];
         if (!d) return null;
         const H = this.cfg.horizon, disc = this.cfg.yieldDiscount;
-        const gain = this.scorePts(d.score?.military, d.score?.economic);
+        // Focus is about our own score, not the value of damaging or repairing a target.
+        const gain = this.scorePts(
+            (d.score?.military || 0) * this.focusWeight('military'),
+            (d.score?.economic || 0) * this.focusWeight('economy'),
+        );
         let yieldPts = 0, upkeepPts = 0;
         for (const [r, v] of Object.entries(extra.yields || d.yields || {})) {
             if (this.eco.S[r] === undefined) continue;
@@ -471,7 +481,7 @@ export default class KestrelAI extends BaseManager {
         // X = cbrt(visible * explored): a move that reveals n new cells raises X by about (2/3) X n / explored
         const expl = Math.max(80, this.player.exploredCells.size);
         const fresh = 3.5 * (sight || 5) * (0.3 + this.unexploredFrac()) * Math.min(1.5, (maxAp || 5) / 6);
-        return (this.T / 3) * (2 / 3) * fresh / expl;
+        return ((this.T / 3) * (2 / 3) * fresh / expl) * this.focusWeight('exploration');
     }
 
     /** Extra value of a mobile non-fighting, non-building unit that can explore. */
