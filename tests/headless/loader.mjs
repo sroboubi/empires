@@ -16,7 +16,8 @@ const noop = () => {};
 const noopAsync = () => Promise.resolve();
 export const audio = {
   play: noop, stop: noop, init: noopAsync,
-  playEntitySfx: noop, playUi: noop, setManifest: noop,
+  playEntitySfx: noop, playUi: noop, playEvent: noop, playDiplomacy: noop,
+  playMovement: noop, playSoundRef: noop, playFile: noop, setManifest: noop,
   toggleMute: noop, muted: false, sfx: {},
 };
 export default audio;

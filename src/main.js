@@ -2156,6 +2156,7 @@ async function handleProposeTradeClicked() {
       if (tradeType === 'one_time') {
         const res = gameState.executeOneTimeTrade(humanPlayer, aiPlayer, offer.proposerGives, offer.proposerAsks);
         if (res.success) {
+          audio.playEvent('trade');
           showToast(`Trade accepted by ${aiPlayer.name}!`);
         } else {
           showToast(`Trade failed: ${res.reason}`, true);
@@ -2163,6 +2164,7 @@ async function handleProposeTradeClicked() {
       } else {
         const trade = gameState.createPerTurnTrade(humanPlayer, aiPlayer, offer.proposerGives, offer.proposerAsks);
         if (trade) {
+          audio.playEvent('trade');
           showToast(`Ongoing trade agreement established with ${aiPlayer.name}!`);
         } else {
           showToast('Trade failed: the per-turn agreement is invalid.', true);
@@ -2233,6 +2235,7 @@ function handleAcceptCounterOffer() {
       showToast(`Cannot complete trade: ${res.reason}`, true);
       return;
     }
+    audio.playEvent('trade');
     showToast(`Trade finalized with ${aiPlayer.name}!`);
     gameState.addChatMessage(humanPlayer, aiPlayer, `*[Agreed to counter-offer: Exchanged ${formatResourceBundle(pendingOffer.proposerGives)} for ${formatResourceBundle(pendingOffer.proposerAsks)}]*`);
   } else {
@@ -2241,6 +2244,7 @@ function handleAcceptCounterOffer() {
       showToast('Cannot complete trade: the per-turn agreement is invalid.', true);
       return;
     }
+    audio.playEvent('trade');
     showToast(`Per-turn trade agreement established with ${aiPlayer.name}!`);
     gameState.addChatMessage(humanPlayer, aiPlayer, `*[Agreed to counter-offer: Established ongoing per-turn agreement]*`);
   }
@@ -2304,6 +2308,7 @@ function handleAcceptIncomingOffer() {
       aiPlayer,
       `*[Accepted trade: Exchanged ${formatResourceBundle(incomingOffer.proposerAsks)} for ${formatResourceBundle(incomingOffer.proposerGives)}]*`
     );
+    audio.playEvent('trade');
     showToast(`Trade finalized with ${aiPlayer.name}!`);
   } else {
     const trade = gameState.createPerTurnTrade(
@@ -2318,6 +2323,7 @@ function handleAcceptIncomingOffer() {
       aiPlayer,
       `*[Accepted per-turn agreement: Sending ${formatResourceBundle(incomingOffer.proposerAsks)}/turn, receiving ${formatResourceBundle(incomingOffer.proposerGives)}/turn]*`
     );
+    audio.playEvent('trade');
     showToast(`Per-turn trade agreement established with ${aiPlayer.name}!`);
   }
 
@@ -3569,6 +3575,7 @@ function showContextMenu(x, y, entity, actions, targetCell, targetEntity) {
         }
 
         if (!isPossible) {
+          audio.playUi('invalid');
           showToast(check.reason || 'Action cannot be performed.', true);
           return;
         }
@@ -3576,7 +3583,16 @@ function showContextMenu(x, y, entity, actions, targetCell, targetEntity) {
         const success = action.do ? action.do(targetCell, targetEntity) : false;
 
         if (success) {
-          audio.playEntitySfx(selectedEntity, 'action', action.name);
+          // Move sounds play per animation leg in the renderer; every
+          // other action plays the actor's sound here, with its target.
+          if (action.name !== 'Move') {
+            audio.playEntitySfx(selectedEntity, 'action', {
+              action: action.name,
+              target: targetEntity,
+              targetName: action.buildTarget || targetEntity?.name,
+              terrain: targetCell?.terrain?.name,
+            });
+          }
           showToast(check.reason || `Executed ${action.name}`);
           if (gameState?.replayRecorder?.isRecording()) {
             const loc = targetCell ? ` at (${targetCell.q}, ${targetCell.r})` : '';

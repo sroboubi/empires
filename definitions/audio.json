@@ -3,7 +3,150 @@
     "basePath": "assets/audio/",
     "ui": {
       "click": "ui_click.mp3",
-      "turn": "ui_turn.mp3"
+      "turn": "ui_turn.mp3",
+      "open": null,
+      "close": null,
+      "invalid": "other/reject1.mp3"
+    },
+    "events": {
+      "chat": null,
+      "trade": [
+        "other/coins1.mp3",
+        "other/coins2.mp3",
+        "other/coins3.mp3",
+        "other/coins4.mp3"
+      ],
+      "victory": null,
+      "defeat": null,
+      "error": "other/reject1.mp3",
+      "treasure": "other/treasure.mp3",
+      "barbarian": null,
+      "ruins": null
+    },
+    "diplomacy": {
+      "offer": null,
+      "trade_accept": null,
+      "trade_counter": null,
+      "trade_decline": null
+    },
+    "defaultEntity": {
+      "select": "select_unit.mp3",
+      "damage": [
+        "damage_unit.mp3",
+        "combat/melee-impact-light.mp3"
+      ],
+      "destroy": [
+        "combat/fatal1.mp3",
+        "combat/fatal2.mp3"
+      ],
+      "action": {
+        "default": null,
+        "move": {
+          "default": "move.mp3",
+          "byTerrain": {
+            "Grasslands": [
+              "movement/grass-step1.mp3",
+              "movement/grass-step2.mp3",
+              "movement/grass-step3.mp3",
+              "movement/grass-step4.mp3",
+              "movement/grass-step5.mp3",
+              "movement/grass-step6.mp3",
+              "movement/grass-step7.mp3",
+              "movement/grass-step8.mp3"
+            ],
+            "Tundra": [
+              "movement/grass-step1.mp3",
+              "movement/grass-step2.mp3",
+              "movement/grass-step3.mp3",
+              "movement/grass-step4.mp3",
+              "movement/grass-step5.mp3",
+              "movement/grass-step6.mp3",
+              "movement/grass-step7.mp3",
+              "movement/grass-step8.mp3"
+            ],
+            "Desert": [
+              "movement/sand1.mp3",
+              "movement/sand2.mp3"
+            ],
+            "Swamp": [
+              "movement/swamp1.mp3",
+              "movement/swamp2.mp3",
+              "movement/swamp3.mp3",
+              "movement/swamp4.mp3",
+              "movement/swamp5.mp3",
+              "movement/swamp6.mp3",
+              "movement/swamp7.mp3",
+              "movement/swamp8.mp3"
+            ],
+            "FootHills": [
+              "movement/foothill-step1.mp3",
+              "movement/foothill-step2.mp3"
+            ],
+            "Hills": [
+              "movement/hill-step1.mp3",
+              "movement/hill-step2.mp3",
+              "movement/hill-step3.mp3",
+              "movement/hill-step4.mp3"
+            ],
+            "Mountains": [
+              "movement/mountain1.mp3",
+              "movement/mountain2.mp3",
+              "movement/mountain3.mp3"
+            ],
+            "SnowyHills": [
+              "movement/snow1.mp3",
+              "movement/snow2.mp3",
+              "movement/snow3.mp3",
+              "movement/snow4.mp3"
+            ],
+            "SnowyMountains": [
+              "movement/snow1.mp3",
+              "movement/snow2.mp3",
+              "movement/snow3.mp3",
+              "movement/snow4.mp3"
+            ]
+          }
+        },
+        "attack": {
+          "default": [
+            "combat/melee-impact-light.mp3",
+            "combat/wood-impact1.mp3"
+          ],
+          "byTarget": {}
+        },
+        "repair": {
+          "default": null,
+          "byTarget": {}
+        },
+        "build": {
+          "default": "build.mp3",
+          "byTarget": {}
+        }
+      }
+    },
+    "defaultConstruct": {
+      "select": "select_unit.mp3",
+      "damage": [
+        "damage_building.mp3",
+        "combat/wood-impact1.mp3",
+        "combat/wood-impact2.mp3",
+        "combat/melee-hit-wood.mp3"
+      ],
+      "destroy": [
+        "combat/building-crumble.mp3",
+        "combat/building-crumble2.mp3"
+      ],
+      "action": {
+        "default": null,
+        "attack": {
+          "default": "bow_attack.mp3",
+          "byTarget": {}
+        },
+        "build": {
+          "default": "build.mp3",
+          "byTarget": {}
+        }
+      }
     }
   }
 }

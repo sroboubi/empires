@@ -3,14 +3,20 @@
  *
  * No dependencies, no build step: plain Web Audio API.
  *
- * Everything is config-driven:
- *  - File names come from manifest.json:
- *      * per-entity:  entities[].sfx = { select, action, build, damage, destroy }
- *      * global UI:   sfx.ui = { click, turn }, sfx.basePath = "assets/audio/"
- *  - Master switch + volume come from CONFIG (src/config.js):
- *      * AUDIO_ENABLED (bool, default true)
- *      * AUDIO_VOLUME  (0..1,  default 0.8)
- *    Both are query-param overridable like every other CONFIG key.
+ * Everything is config-driven (definitions/audio.json + entity sfx):
+ *  - A sound leaf is a file name, a list of variant file names (picked
+ *    by shuffle-bag), or null for intentionally silent.
+ *  - Game level: sfx.ui / sfx.events / sfx.diplomacy, plus
+ *    sfx.defaultEntity and sfx.defaultConstruct blocks shaped like an
+ *    entity sfx block. Entity sfx deep-merges over its default.
+ *  - Actions resolve by family (move/attack/repair/build) with
+ *    byTerrain (move) and byTarget (attack/repair/build) overrides.
+ *  - Movement sounds are gated per entity (see MovementGate): a step
+ *    plays only after the previous one finished, cells are skipped
+ *    rather than queued, and the final destination terrain is forced
+ *    when it differs from the last sound played.
+ *  - Master switch + volume + movement tuning come from CONFIG
+ *    (src/config.js), query-param overridable like every CONFIG key.
  *
  * The AudioContext is created lazily and only unlocked on the first user
  * gesture (browser autoplay policy). play*() calls made before unlock, while
@@ -18,6 +24,13 @@
  */
 
 import { CONFIG } from './config.js';
+import {
+  ShuffleBag,
+  MovementGate,
+  collectSoundFiles,
+  resolveEntitySfx,
+  soundVariants,
+} from './audioResolver.js';
 
 const MAX_VOICES = 10;          // hard cap on overlapping sounds (AI turns get busy)
 const RETRIGGER_MS = 70;        // min gap before the same file may play again
@@ -30,8 +43,17 @@ class AudioManager {
     this.failed = new Set();    // filenames that failed to load (warn once)
     this.lastPlay = new Map();  // filename -> timestamp of last play
     this.activeVoices = 0;
+    this.activeMovementVoices = 0;
     this.basePath = 'assets/audio/';
     this.uiSounds = {};
+    this.eventSounds = {};
+    this.diplomacySounds = {};
+    this.defaultEntity = {};
+    this.defaultConstruct = {};
+    this.picker = new ShuffleBag();
+    this.movementGate = new MovementGate({
+      minGapMs: Number.isFinite(CONFIG.AUDIO_MOVE_MIN_GAP_MS) ? CONFIG.AUDIO_MOVE_MIN_GAP_MS : 80,
+    });
     this._muted = false;
     this._unlocked = false;
     this._initDone = false;
@@ -41,20 +63,37 @@ class AudioManager {
   init() {
     if (this._initDone) return;
     this._initDone = true;
-    const unlock = () => this._ensureContext();
+    const unlock = () => {
+      this._ensureContext();
+      this._preloadConfigured();
+    };
     window.addEventListener('pointerdown', unlock, { once: false });
     window.addEventListener('keydown', unlock, { once: false });
-    // Try right away too — if the context is already allowed it just works.
     this._ensureContext();
   }
 
   /** Hand the manager the loaded manifest so it can resolve file names. */
   setManifest(manifest) {
     if (!manifest) return;
-    // L9: unguarded deref — manifest.audio may be undefined.
     const sfx = manifest.audio?.sfx || {};
     if (typeof sfx.basePath === 'string' && sfx.basePath) this.basePath = sfx.basePath;
     if (sfx.ui && typeof sfx.ui === 'object') this.uiSounds = sfx.ui;
+    if (sfx.events && typeof sfx.events === 'object') this.eventSounds = sfx.events;
+    if (sfx.diplomacy && typeof sfx.diplomacy === 'object') this.diplomacySounds = sfx.diplomacy;
+    if (sfx.defaultEntity && typeof sfx.defaultEntity === 'object') this.defaultEntity = sfx.defaultEntity;
+    if (sfx.defaultConstruct && typeof sfx.defaultConstruct === 'object') this.defaultConstruct = sfx.defaultConstruct;
+    this._preloadConfigured();
+  }
+
+  _preloadConfigured() {
+    if (!this.ctx) return;
+    const files = new Set();
+    collectSoundFiles(this.uiSounds, files);
+    collectSoundFiles(this.eventSounds, files);
+    collectSoundFiles(this.diplomacySounds, files);
+    collectSoundFiles(this.defaultEntity, files);
+    collectSoundFiles(this.defaultConstruct, files);
+    this.preload([...files]);
   }
 
   get muted() {
@@ -124,15 +163,20 @@ class AudioManager {
     }
   }
 
-  /** Play a raw file name (relative to basePath). Fire-and-forget. */
-  playFile(filename, { volume = 1 } = {}) {
-    if (!filename || !this._enabled()) return;
+  /**
+   * Play a raw file name (relative to basePath). Fire-and-forget.
+   * onStart(durationMs) fires when the sound actually starts, which the
+   * movement gate uses to know when the clip ends. Returns true when
+   * the play was accepted (not gated out).
+   */
+  playFile(filename, { volume = 1, onStart = null, onEnd = null, force = false } = {}) {
+    if (!filename || !this._enabled()) return false;
     const now = performance.now();
-    if (now - (this.lastPlay.get(filename) || 0) < RETRIGGER_MS) return;
-    if (this.activeVoices >= MAX_VOICES) return;
+    if (!force && now - (this.lastPlay.get(filename) || 0) < RETRIGGER_MS) return false;
+    if (this.activeVoices >= MAX_VOICES) return false;
     this.lastPlay.set(filename, now);
     this._ensureContext();
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this.ctx || this.ctx.state !== 'running') return false;
     this._loadBuffer(filename).then((buf) => {
       if (!buf || !this._enabled() || this.ctx.state !== 'running') return;
       if (this.activeVoices >= MAX_VOICES) return;
@@ -144,39 +188,109 @@ class AudioManager {
         src.connect(gain);
         gain.connect(this.master);
         this.activeVoices++;
-        src.onended = () => { this.activeVoices = Math.max(0, this.activeVoices - 1); };
+        src.onended = () => {
+          this.activeVoices = Math.max(0, this.activeVoices - 1);
+          if (onEnd) onEnd();
+        };
         src.start();
+        if (onStart) onStart(buf.duration * 1000);
       } catch (e) {
         console.warn('[audio] playback failed:', e);
       }
     });
+    return true;
+  }
+
+  /** Play a sound leaf (file name or variant list), picking a variant. */
+  playSoundRef(ref, opts = {}) {
+    const filename = this.picker.pick(ref, { avoid: opts.avoid || null });
+    if (!filename) return false;
+    return this.playFile(filename, opts);
   }
 
   /**
    * Play an entity's configured sound for an event.
-   * eventName: 'select' | 'action' | 'build' | 'damage' | 'destroy'
-   * The manifest value may be a plain file name, or — for 'action' — an
-   * object keyed by action name ({ move, attack, default }) so different
-   * actions can have different sounds. Pass the action name as subName.
+   * eventName: 'select' | 'action' | 'damage' | 'destroy'
+   * context: { action, target, targetName, terrain } — action is the
+   * display name ("Move", "Attack", "Build Village", ...); target is
+   * the entity acted on; terrain is the destination terrain for Move.
+   * A plain string context is treated as the action name (legacy calls).
    */
-  playEntitySfx(entity, eventName, subName) {
-    const sfx = entity && (entity.data?.sfx || entity.sfx);
-    let entry = sfx && sfx[eventName];
-    if (entry && typeof entry === 'object' && subName) {
-      entry = entry[String(subName).toLowerCase()] || entry.default;
-    }
-    if (typeof entry === 'string') this.playFile(entry);
+  playEntitySfx(entity, eventName, context = {}) {
+    const ctx = typeof context === 'string' ? { action: context } : (context || {});
+    const ref = resolveEntitySfx(entity, eventName, ctx, {
+      defaultEntity: this.defaultEntity,
+      defaultConstruct: this.defaultConstruct,
+    });
+    return this.playSoundRef(ref, ctx);
   }
 
-  /** Play a global UI sound from manifest sfx.ui (e.g. 'click', 'turn'). */
+  /**
+   * Play one movement step for an entity entering a terrain cell.
+   * Gated per entity; `final` forces the destination terrain sound when
+   * it differs from the last one played. Returns true when played.
+   */
+  playMovement(entity, terrainName, { final = false, visible = true } = {}) {
+    if (!entity || !visible || !this._enabled()) return false;
+    const maxMovement = Number.isFinite(CONFIG.AUDIO_MOVE_MAX_VOICES)
+      ? CONFIG.AUDIO_MOVE_MAX_VOICES : 4;
+    if (!final && this.activeMovementVoices >= maxMovement) return false;
+
+    const entityId = entity.id || entity.name;
+    const now = performance.now();
+    this.movementGate.minGapMs = Number.isFinite(CONFIG.AUDIO_MOVE_MIN_GAP_MS)
+      ? CONFIG.AUDIO_MOVE_MIN_GAP_MS : 80;
+    if (!this.movementGate.shouldPlay(entityId, terrainName, { now, final })) return false;
+
+    const ref = resolveEntitySfx(entity, 'action', { action: 'Move', terrain: terrainName }, {
+      defaultEntity: this.defaultEntity,
+      defaultConstruct: this.defaultConstruct,
+    });
+    const filename = this.picker.pick(ref, { avoid: this.movementGate.lastFile(entityId) });
+    if (!filename) return false;
+
+    const cached = this.buffers.get(filename);
+    this.movementGate.record(entityId, terrainName, filename, {
+      now,
+      durationMs: cached ? cached.duration * 1000 : 400,
+    });
+    const played = this.playFile(filename, {
+      force: final,
+      onStart: (durationMs) => {
+        this.activeMovementVoices++;
+        this.movementGate.record(entityId, terrainName, filename, {
+          now: performance.now(),
+          durationMs,
+        });
+      },
+      onEnd: () => {
+        this.activeMovementVoices = Math.max(0, this.activeMovementVoices - 1);
+      },
+    });
+    if (!played) this.movementGate.clear(entityId);
+    return played;
+  }
+
+  /** Play a global UI sound from manifest sfx.ui (e.g. 'click', 'turn', 'invalid'). */
   playUi(name, opts) {
-    const filename = this.uiSounds[name];
-    if (filename) this.playFile(filename, opts);
+    return this.playSoundRef(this.uiSounds[name], opts);
+  }
+
+  /** Play a game-event sound from manifest sfx.events (e.g. 'trade', 'treasure'). */
+  playEvent(name, opts) {
+    return this.playSoundRef(this.eventSounds[name], opts);
+  }
+
+  /** Play a diplomacy sound from manifest sfx.diplomacy. */
+  playDiplomacy(name, opts) {
+    return this.playSoundRef(this.diplomacySounds[name], opts);
   }
 
   /** Preload a list of file names so first plays have no fetch lag. */
   preload(filenames) {
-    for (const f of filenames || []) this._loadBuffer(f);
+    for (const f of filenames || []) {
+      if (soundVariants(f).length) this._loadBuffer(f);
+    }
   }
 }
 

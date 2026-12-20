@@ -720,6 +720,7 @@ export default class Entity {
           // Collect treasure if the destination cell holds one
           const pickup = checkTreasurePickup(this);
           if (pickup && pickup.rewarded && this.owner && !this.owner.isAI) {
+            audio.playEvent('treasure');
             const rewards = Object.entries(pickup.granted || {}).map(([t, q]) => `+${q} ${t}`).join(', ');
             showToast(`${this.name} discovered ${pickup.treasureName} (${rewards})`, false, 5000);
           }
@@ -987,6 +988,7 @@ export default class Entity {
       const meta = this.gameState?.manifestData?.entities?.[buildable];
       this.actions.push({
         name: actionName,
+        buildTarget: buildable,
         canDo: (cell, entity) => {
           if (!this.active) return { possible: false, reason: "Worker is inactive." };
           if (!cell) return { possible: false, reason: "No target cell selected." };
@@ -1082,7 +1084,10 @@ export default class Entity {
             // vanishing silently. (checkTreasurePickup takes the collecting
             // unit; the build site is the cell that matters.)
             if (cell.resource?.kind === 'treasure') {
-              checkTreasurePickup({ gameState: this.gameState, cell, owner: this.owner, name: this.name });
+              const pickup = checkTreasurePickup({ gameState: this.gameState, cell, owner: this.owner, name: this.name });
+              if (pickup && pickup.rewarded && this.owner && !this.owner.isAI) {
+                audio.playEvent('treasure');
+              }
             }
             // If building a construct on a resource cell, destroy the resources
             // before spawning so they don't interfere. The renderer's
@@ -1091,12 +1096,9 @@ export default class Entity {
               delete cell.resource;
             }
             const newEntity = this.gameState.spawnEntity(buildable, cell, this.owner);
-            if (newEntity) {
-              // M7: gate on human visibility (see destroy()).
-              if (CONFIG.SHOW_ALL || this.gameState?.isVisibleToHuman(cell)) {
-                audio.playEntitySfx(newEntity, 'build');
-              }
-            }
+            // No build sound on the new entity: the actor's Build action
+            // sound (played by the caller with the buildable as target)
+            // covers it. Playing both doubled the sound.
             const { x, z } = HexGrid.axialToPixel(cell.q, cell.r);
             spawnParticleBurst(x, cell.terrain.height, z, 0xcca055);
             if (this.state.buildCharges !== undefined) {

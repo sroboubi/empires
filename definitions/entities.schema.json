@@ -1,4 +1,144 @@
 {
+  "$defs": {
+    "soundRef": {
+      "description": "A sound leaf: one file name, a list of variant file names picked by shuffle-bag, or null for intentionally silent. Paths are relative to sfx.basePath.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "actionSound": {
+      "description": "One action family's sounds: a leaf, or default plus byTerrain (move) / byTarget (attack, repair, build) overrides. '*' matches any terrain/target.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/soundRef"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "default": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "byTerrain": {
+              "type": "object",
+              "propertyNames": {
+                "enum": [
+                  "ShallowWater",
+                  "Ocean",
+                  "DeepWater",
+                  "Tundra",
+                  "Swamp",
+                  "Grasslands",
+                  "Desert",
+                  "FootHills",
+                  "Hills",
+                  "Mountains",
+                  "SnowyHills",
+                  "SnowyMountains",
+                  "*"
+                ]
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/soundRef"
+              }
+            },
+            "byTarget": {
+              "type": "object",
+              "propertyNames": {
+                "enum": [
+                  "barbarian",
+                  "barbarianPrincess",
+                  "barbarianChief",
+                  "pikeman",
+                  "scout",
+                  "medic",
+                  "swordsman",
+                  "knight",
+                  "longbowman",
+                  "catapult",
+                  "worker",
+                  "settler",
+                  "bowman",
+                  "horseman",
+                  "assassin",
+                  "village",
+                  "temple",
+                  "tower",
+                  "forge",
+                  "lumberMill",
+                  "mine",
+                  "farm",
+                  "camp",
+                  "barracks",
+                  "*"
+                ]
+              },
+              "additionalProperties": {
+                "$ref": "#/$defs/soundRef"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "entitySfx": {
+      "description": "Entity sound block. Deep-merges over defaultEntity (units) or defaultConstruct (constructs): objects merge per key, leaves replace, null blocks inheritance.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "select": {
+          "$ref": "#/$defs/soundRef"
+        },
+        "damage": {
+          "$ref": "#/$defs/soundRef"
+        },
+        "destroy": {
+          "$ref": "#/$defs/soundRef"
+        },
+        "action": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "default": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "move": {
+              "$ref": "#/$defs/actionSound"
+            },
+            "attack": {
+              "$ref": "#/$defs/actionSound"
+            },
+            "repair": {
+              "$ref": "#/$defs/actionSound"
+            },
+            "build": {
+              "$ref": "#/$defs/actionSound"
+            },
+            "faceDirection": {
+              "$ref": "#/$defs/actionSound"
+            },
+            "selfDestruct": {
+              "$ref": "#/$defs/actionSound"
+            }
+          }
+        }
+      }
+    }
+  },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Game pieces (Terrain, Units, Constructs) that can occupy the hex grid.",
   "items": {
@@ -159,39 +299,7 @@
         "type": "object"
       },
       "sfx": {
-        "additionalProperties": false,
-        "description": "Sound effect file names for entity events, relative to sfx.basePath. 'action' may be a file name or an object keyed by action name.",
-        "properties": {
-          "action": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "description": "Maps lowercased action names (e.g. move, attack) to file names; 'default' is the fallback.",
-                "type": "object"
-              }
-            ],
-            "description": "Played when the entity performs an action"
-          },
-          "build": {
-            "description": "Played when this construct finishes building",
-            "type": "string"
-          },
-          "damage": {
-            "description": "Played when the entity takes damage",
-            "type": "string"
-          },
-          "destroy": {
-            "description": "Played when the entity is destroyed",
-            "type": "string"
-          },
-          "select": {
-            "description": "Played when the entity is selected",
-            "type": "string"
-          }
-        },
-        "type": "object"
+        "$ref": "#/$defs/entitySfx"
       },
       "sightRange": {
         "description": "Vision sight range in hex cell radius",

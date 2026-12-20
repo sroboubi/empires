@@ -9,6 +9,7 @@ import { CONFIG } from './config.js';
 import { findSpawnDef, findTerrainGroup } from './resources.js';
 import { Compass } from './compass.js';
 import { CloudManager } from './cloudManager.js';
+import { audio } from './audio.js';
 
 export let scene, camera, renderer, controls;
 export let dirLight, hemiLight, sky, sunMesh;
@@ -673,9 +674,16 @@ export function queueEntityMoveAnimation(entity, path, cellCosts = [], startVisi
     const baseTime = Number.isFinite(CONFIG.MOVE_TIME_PER_CELL) ? CONFIG.MOVE_TIME_PER_CELL : 0.5;
     const duration = Math.max(0.001, baseTime * cost);
 
+    const legVisible = CONFIG.SHOW_ALL || !!(
+      entity.gameState.isVisibleToHuman?.(from) || entity.gameState.isVisibleToHuman?.(to)
+    );
     legs.push({
       from,
       to,
+      terrainName: to.terrain ? to.terrain.name : null,
+      visible: legVisible,
+      finalInPath: i === path.length - 1,
+      soundAttempted: false,
       fromX: fromPixel.x,
       fromY,
       fromZ: fromPixel.z,
@@ -801,7 +809,16 @@ function startEntityMoveAnimation(entity, group, legs, gameState) {
         const duration = Math.max(0.001, leg.duration);
 
         // Face the next cell for the whole leg.
-        if (state.elapsed === 0) group.rotation.y = leg.rotationY;
+        if (state.elapsed === 0) {
+          group.rotation.y = leg.rotationY;
+          if (!leg.soundAttempted) {
+            leg.soundAttempted = true;
+            audio.playMovement(state.entity, leg.terrainName, {
+              final: !!leg.finalInPath,
+              visible: leg.visible !== false,
+            });
+          }
+        }
 
         const step = Math.min(remaining, duration - state.elapsed);
         state.elapsed += step;
