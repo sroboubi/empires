@@ -14,6 +14,7 @@ import {
   collectSoundFiles,
   ShuffleBag,
   MovementGate,
+  scheduledStartOffsetMs,
 } from '../src/audioResolver.js';
 
 let passed = 0, failed = 0;
@@ -154,6 +155,74 @@ test('byTerrain/byTarget keys match terrains.json/entities.json (typo check)', (
   walk(load('../definitions/audio.json'), 'audio.json');
   walk(load('../definitions/entities.json'), 'entities.json');
   assertEq(bad, [], 'unknown byTerrain/byTarget keys');
+});
+
+test('wildcard byTerrain override replaces inherited terrain map (catapult regression)', () => {
+  // The catapult defines move byTerrain {'*': catapult.mp3} over a
+  // defaultEntity with exact Grasslands/Swamp steps. Exact keys outrank
+  // '*', so merging the maps played the default steps on those terrains.
+  const catapult = {
+    name: 'catapult',
+    data: {
+      name: 'catapult', movement: {},
+      sfx: { action: { move: { default: 'movement/catapult.mp3', byTerrain: { '*': 'movement/catapult.mp3' } } } },
+    },
+  };
+  for (const terrain of ['Grasslands', 'Swamp', 'Mountains', 'Desert']) {
+    assertEq(
+      resolveEntitySfx(catapult, 'action', { action: 'Move', terrain }, defaults),
+      'movement/catapult.mp3', `catapult on ${terrain}`);
+  }
+  // Same rule for byTarget, and a specific override without '*' still
+  // merges over the inherited map.
+  const merged = mergeSfx(
+    { action: { attack: { byTarget: { knight: 'a.mp3', scout: 'b.mp3' } } } },
+    { action: { attack: { byTarget: { '*': 'all.mp3' } } } },
+  );
+  assertEq(merged.action.attack.byTarget, { '*': 'all.mp3' }, 'wildcard byTarget replaces');
+  const knight = {
+    name: 'knight',
+    data: { name: 'knight', movement: {}, sfx: { action: { move: { byTerrain: { Grasslands: ['horse.mp3'] } } } } },
+  };
+  assertEq(resolveEntitySfx(knight, 'action', { action: 'Move', terrain: 'Grasslands' }, defaults),
+    ['horse.mp3'], 'specific override wins');
+  assertEq(resolveEntitySfx(knight, 'action', { action: 'Move', terrain: 'Swamp' }, defaults),
+    ['swamp1.mp3'], 'inherited terrain still applies');
+});
+
+test('real definitions: catapult movement is catapult.mp3 on every terrain', () => {
+  const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
+  const audio = load('../definitions/audio.json');
+  const entities = load('../definitions/entities.json');
+  const terrains = load('../definitions/terrains.json');
+  const catapultData = entities.find((e) => e.name === 'catapult');
+  const catapult = { name: 'catapult', data: catapultData };
+  const realDefaults = {
+    defaultEntity: audio.sfx.defaultEntity,
+    defaultConstruct: audio.sfx.defaultConstruct,
+  };
+  for (const terrain of terrains) {
+    assertEq(
+      resolveEntitySfx(catapult, 'action', { action: 'Move', terrain: terrain.name }, realDefaults),
+      'movement/catapult.mp3', `catapult on ${terrain.name}`);
+  }
+});
+
+test('scheduledStartOffsetMs anchors sequencing delay at request time', () => {
+  assertEq(scheduledStartOffsetMs(1000, 400, 1000), 400, 'cached buffer waits full delay');
+  assertEq(scheduledStartOffsetMs(1000, 400, 1250), 150, 'load time counts toward delay');
+  assertEq(scheduledStartOffsetMs(1000, 400, 2000), 0, 'slow load starts immediately, never negative');
+  assertEq(scheduledStartOffsetMs(1000, 0, 1000), 0, 'zero delay');
+  assertEq(scheduledStartOffsetMs(1000, -50, 1000), 0, 'negative delay clamped');
+  assertEq(scheduledStartOffsetMs(1000, NaN, 1000), 0, 'non-finite delay ignored');
+});
+
+test('config defaults: movement boosted, impact layer delayed', () => {
+  const config = readFileSync(new URL('../src/config.js', import.meta.url), 'utf8');
+  const moveVolume = Number(config.match(/AUDIO_MOVE_VOLUME:\s*([0-9.]+)/)?.[1]);
+  const impactDelay = Number(config.match(/AUDIO_IMPACT_DELAY_MS:\s*([0-9.]+)/)?.[1]);
+  assert(moveVolume > 1, `AUDIO_MOVE_VOLUME should boost movement, got ${moveVolume}`);
+  assert(impactDelay > 0, `AUDIO_IMPACT_DELAY_MS should separate layers, got ${impactDelay}`);
 });
 
 console.log(`\naudioResolver: ${passed} passed, ${failed} failed`);

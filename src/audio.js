@@ -29,6 +29,7 @@ import {
   MovementGate,
   collectSoundFiles,
   resolveEntitySfx,
+  scheduledStartOffsetMs,
   soundVariants,
 } from './audioResolver.js';
 
@@ -50,6 +51,7 @@ class AudioManager {
     this.diplomacySounds = {};
     this.defaultEntity = {};
     this.defaultConstruct = {};
+    this.entitySounds = {};
     this.picker = new ShuffleBag();
     this.movementGate = new MovementGate({
       minGapMs: Number.isFinite(CONFIG.AUDIO_MOVE_MIN_GAP_MS) ? CONFIG.AUDIO_MOVE_MIN_GAP_MS : 80,
@@ -82,6 +84,10 @@ class AudioManager {
     if (sfx.diplomacy && typeof sfx.diplomacy === 'object') this.diplomacySounds = sfx.diplomacy;
     if (sfx.defaultEntity && typeof sfx.defaultEntity === 'object') this.defaultEntity = sfx.defaultEntity;
     if (sfx.defaultConstruct && typeof sfx.defaultConstruct === 'object') this.defaultConstruct = sfx.defaultConstruct;
+    // Entity-level overrides too: an uncached first layer (attack draw)
+    // loading slower than a cached second layer (impact) could otherwise
+    // reorder a sequenced pair. All referenced clips together are ~1.3 MB.
+    this.entitySounds = manifest.entities || {};
     this._preloadConfigured();
   }
 
@@ -93,6 +99,7 @@ class AudioManager {
     collectSoundFiles(this.diplomacySounds, files);
     collectSoundFiles(this.defaultEntity, files);
     collectSoundFiles(this.defaultConstruct, files);
+    collectSoundFiles(this.entitySounds, files);
     this.preload([...files]);
   }
 
@@ -169,7 +176,7 @@ class AudioManager {
    * movement gate uses to know when the clip ends. Returns true when
    * the play was accepted (not gated out).
    */
-  playFile(filename, { volume = 1, onStart = null, onEnd = null, force = false } = {}) {
+  playFile(filename, { volume = 1, onStart = null, onEnd = null, force = false, delayMs = 0 } = {}) {
     if (!filename || !this._enabled()) return false;
     const now = performance.now();
     if (!force && now - (this.lastPlay.get(filename) || 0) < RETRIGGER_MS) return false;
@@ -184,7 +191,9 @@ class AudioManager {
         const src = this.ctx.createBufferSource();
         src.buffer = buf;
         const gain = this.ctx.createGain();
-        gain.gain.value = Math.min(1, Math.max(0, volume));
+        // Volume may exceed 1 for quiet layers (movement steps use
+        // AUDIO_MOVE_VOLUME); cap at 3 so a config typo cannot blast.
+        gain.gain.value = Math.min(3, Math.max(0, volume));
         src.connect(gain);
         gain.connect(this.master);
         this.activeVoices++;
@@ -192,8 +201,12 @@ class AudioManager {
           this.activeVoices = Math.max(0, this.activeVoices - 1);
           if (onEnd) onEnd();
         };
-        src.start();
-        console.debug("[audio] playing", filename);
+        // Sequencing delay is anchored at the request time (`now`), so
+        // paired layers keep their order and separation even when one
+        // buffer was already cached and the other had to load.
+        const offsetMs = scheduledStartOffsetMs(now, delayMs, performance.now());
+        src.start(this.ctx.currentTime + offsetMs / 1000);
+        console.debug("[audio] playing", filename, offsetMs ? `(in ${Math.round(offsetMs)}ms)` : '');
         if (onStart) onStart(buf.duration * 1000);
       } catch (e) {
         console.warn('[audio] playback failed:', e);
@@ -255,7 +268,10 @@ class AudioManager {
       now,
       durationMs: cached ? cached.duration * 1000 : 400,
     });
+    const moveVolume = Number.isFinite(CONFIG.AUDIO_MOVE_VOLUME)
+      ? CONFIG.AUDIO_MOVE_VOLUME : 1.8;
     const played = this.playFile(filename, {
+      volume: moveVolume,
       force: final,
       onStart: (durationMs) => {
         this.activeMovementVoices++;

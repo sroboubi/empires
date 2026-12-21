@@ -3583,9 +3583,11 @@ function showContextMenu(x, y, entity, actions, targetCell, targetEntity) {
         const success = action.do ? action.do(targetCell, targetEntity) : false;
 
         if (success) {
-          // Move sounds play per animation leg in the renderer; every
-          // other action plays the actor's sound here, with its target.
-          if (action.name !== 'Move') {
+          // Move sounds play per animation leg in the renderer, and
+          // Attack plays its sound inside the action (sequenced before
+          // the impact layer); every other action plays the actor's
+          // sound here, with its target.
+          if (action.name !== 'Move' && action.name !== 'Attack') {
             audio.playEntitySfx(selectedEntity, 'action', {
               action: action.name,
               target: targetEntity,

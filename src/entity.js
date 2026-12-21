@@ -472,14 +472,14 @@ export default class Entity {
   /**
    * Destroys the entity and cleans up all references.
    */
-  destroy(silent = false) {
+  destroy(silent = false, { delayMs = 0 } = {}) {
     this.destroyed = true;
     // M7: only play the destroy sound if a human can see the cell — the
     // old code played combat/build/destroy SFX for fog-hidden actions,
     // leaking that something happened out of sight. SHOW_ALL means the
     // watcher sees everything, so sound is fine there too.
     if (!silent && (CONFIG.SHOW_ALL || this.gameState?.isVisibleToHuman(this.cell))) {
-      audio.playEntitySfx(this, 'destroy');
+      audio.playEntitySfx(this, 'destroy', { delayMs });
     }
     this.visibleCells.clear();
     if (this.owner && this.gameState) {
@@ -496,7 +496,7 @@ export default class Entity {
    * @param {Entity} [attacker] - Attacking entity reference
    * @returns {Object} { damageDealt, destroyed }
    */
-  receiveDamage(damage, attacker = null) {
+  receiveDamage(damage, attacker = null, { impactDelayMs = 0 } = {}) {
     let rawValue = 0;
     let damageType = 'blunt';
 
@@ -547,11 +547,11 @@ export default class Entity {
     }
 
     if (wasDestroyed) {
-      this.destroy();
+      this.destroy(false, { delayMs: impactDelayMs });
     } else if (effectiveDamage > 0) {
       // M7: gate on human visibility (see destroy()).
       if (CONFIG.SHOW_ALL || this.gameState?.isVisibleToHuman(this.cell)) {
-        audio.playEntitySfx(this, 'damage');
+        audio.playEntitySfx(this, 'damage', { delayMs: impactDelayMs });
       }
     }
 
@@ -887,8 +887,24 @@ export default class Entity {
           }
 
           this.spendActionCost(check.cost, check.ordersRequired);
+          // Sequenced combat audio: the attacker's sound (bow draw,
+          // sword swing) plays first, the target's damage/destroy
+          // impact layer follows after AUDIO_IMPACT_DELAY_MS. Playing
+          // the attack sound here — not in the UI after do() returns —
+          // is what guarantees the order (receiveDamage used to fire
+          // the impact synchronously, before the caller played the
+          // attack sound, so impacts were heard before the draw), and
+          // it covers AI/barbarian attacks as well as human ones.
+          // Visibility-gated like damage/destroy (M7).
+          if (CONFIG.SHOW_ALL
+            || this.gameState?.isVisibleToHuman(this.cell)
+            || this.gameState?.isVisibleToHuman(entity.cell)) {
+            audio.playEntitySfx(this, 'action', { action: 'Attack', target: entity });
+          }
+          const impactDelayMs = Number.isFinite(CONFIG.AUDIO_IMPACT_DELAY_MS)
+            ? Math.max(0, CONFIG.AUDIO_IMPACT_DELAY_MS) : 400;
           const targetHealthBefore = entity.health;
-          entity.receiveDamage({ ...this.damage, value: check.rawDamage }, this);
+          entity.receiveDamage({ ...this.damage, value: check.rawDamage }, this, { impactDelayMs });
           const actualDamage = targetHealthBefore - entity.health;
           this.state.battleExhaustion++;
 
@@ -1086,7 +1102,11 @@ export default class Entity {
             if (cell.resource?.kind === 'treasure') {
               const pickup = checkTreasurePickup({ gameState: this.gameState, cell, owner: this.owner, name: this.name });
               if (pickup && pickup.rewarded && this.owner && !this.owner.isAI) {
-                audio.playEvent('treasure');
+                // Delayed so the caller's Build sound lands first and
+                // the treasure reward follows it, not the reverse.
+                const delayMs = Number.isFinite(CONFIG.AUDIO_IMPACT_DELAY_MS)
+                  ? Math.max(0, CONFIG.AUDIO_IMPACT_DELAY_MS) : 400;
+                audio.playEvent('treasure', { delayMs });
               }
             }
             // If building a construct on a resource cell, destroy the resources

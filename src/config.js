@@ -31,6 +31,8 @@ export var CONFIG = {
   AUDIO_VOLUME: 0.8,     // master volume 0..1 (query-param overridable)
   AUDIO_MOVE_MIN_GAP_MS: 80, // min gap after a movement step ends before the next may play (query-param overridable)
   AUDIO_MOVE_MAX_VOICES: 4,  // max concurrent movement step sounds (query-param overridable)
+  AUDIO_MOVE_VOLUME: 1.8, // movement step gain vs other SFX; >1 boosts quiet steps (query-param overridable)
+  AUDIO_IMPACT_DELAY_MS: 400, // delay before impact/damage layer after the attack sound (query-param overridable)
   CHAT_MESSAGE_PORTRAIT_SIZE: 96, // leader portrait beside a chat message, px (query-param overridable)
   CHAT_HEADER_PORTRAIT_SIZE: 40,  // leader portrait at the top of the chat modal, px (query-param overridable)
   SHADOW_CAMERA_SCALE: 1.1,  // static pop-free shadow bound = (panRange + maxZoom) * this (query-param overridable)

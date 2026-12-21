@@ -17,11 +17,35 @@ export function mergeSfx(defaults, overrides) {
   if (!isPlainObject(overrides)) return { ...defaults };
   const merged = { ...defaults };
   for (const [key, value] of Object.entries(overrides)) {
+    // A byTerrain/byTarget override containing '*' means "this sound for
+    // every terrain/target" (e.g. the catapult's movement), so it
+    // replaces the inherited map instead of merging into it. Merging
+    // would keep the default's exact-terrain entries, and exact keys
+    // outrank '*' at resolve time — the catapult then played the
+    // default grass/swamp steps on those terrains despite its own
+    // definition naming catapult.mp3 for '*'.
+    if ((key === 'byTerrain' || key === 'byTarget')
+      && isPlainObject(value)
+      && Object.prototype.hasOwnProperty.call(value, '*')) {
+      merged[key] = { ...value };
+      continue;
+    }
     merged[key] = isPlainObject(value) && isPlainObject(defaults[key])
       ? mergeSfx(defaults[key], value)
       : value;
   }
   return merged;
+}
+
+/**
+ * Milliseconds from `readyMs` until a sound requested at `requestedMs`
+ * with a sequencing delay should start. The delay is anchored at the
+ * request, not at buffer-load completion, so a slow first load of the
+ * first layer cannot push the second layer ahead of it.
+ */
+export function scheduledStartOffsetMs(requestedMs, delayMs, readyMs) {
+  const delay = Number.isFinite(delayMs) ? Math.max(0, delayMs) : 0;
+  return Math.max(0, requestedMs + delay - readyMs);
 }
 
 export function soundVariants(ref) {
