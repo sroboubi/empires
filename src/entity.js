@@ -472,13 +472,13 @@ export default class Entity {
   /**
    * Destroys the entity and cleans up all references.
    */
-  destroy() {
+  destroy(silent = false) {
     this.destroyed = true;
     // M7: only play the destroy sound if a human can see the cell — the
     // old code played combat/build/destroy SFX for fog-hidden actions,
     // leaking that something happened out of sight. SHOW_ALL means the
     // watcher sees everything, so sound is fine there too.
-    if (CONFIG.SHOW_ALL || this.gameState?.isVisibleToHuman(this.cell)) {
+    if (!silent && (CONFIG.SHOW_ALL || this.gameState?.isVisibleToHuman(this.cell))) {
       audio.playEntitySfx(this, 'destroy');
     }
     this.visibleCells.clear();
@@ -1104,7 +1104,7 @@ export default class Entity {
             if (this.state.buildCharges !== undefined) {
               this.state.buildCharges -= 1;
               if (this.state.buildCharges <= 0) {
-                this.destroy();
+                this.destroy(true);
               }
             }
 

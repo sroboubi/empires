@@ -193,6 +193,7 @@ class AudioManager {
           if (onEnd) onEnd();
         };
         src.start();
+        console.debug("[audio] playing", filename);
         if (onStart) onStart(buf.duration * 1000);
       } catch (e) {
         console.warn('[audio] playback failed:', e);
