@@ -131,58 +131,12 @@
             },
             "byTerrain": {
               "type": "object",
-              "propertyNames": {
-                "enum": [
-                  "ShallowWater",
-                  "Ocean",
-                  "DeepWater",
-                  "Tundra",
-                  "Swamp",
-                  "Grasslands",
-                  "Desert",
-                  "FootHills",
-                  "Hills",
-                  "Mountains",
-                  "SnowyHills",
-                  "SnowyMountains",
-                  "*"
-                ]
-              },
               "additionalProperties": {
                 "$ref": "#/$defs/soundRef"
               }
             },
             "byTarget": {
               "type": "object",
-              "propertyNames": {
-                "enum": [
-                  "barbarian",
-                  "barbarianPrincess",
-                  "barbarianChief",
-                  "pikeman",
-                  "scout",
-                  "medic",
-                  "swordsman",
-                  "knight",
-                  "longbowman",
-                  "catapult",
-                  "worker",
-                  "settler",
-                  "bowman",
-                  "horseman",
-                  "assassin",
-                  "village",
-                  "temple",
-                  "tower",
-                  "forge",
-                  "lumberMill",
-                  "mine",
-                  "farm",
-                  "camp",
-                  "barracks",
-                  "*"
-                ]
-              },
               "additionalProperties": {
                 "$ref": "#/$defs/soundRef"
               }

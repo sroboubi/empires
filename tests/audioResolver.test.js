@@ -6,6 +6,7 @@
  * (Plain `node tests/audioResolver.test.js` also works: the resolver
  * has no browser or CDN imports.)
  */
+import { readFileSync } from 'node:fs';
 import {
   mergeSfx,
   resolveSfx,
@@ -128,6 +129,31 @@ test('MovementGate skips cells while previous step rings, forces final terrain',
   assert(gate.shouldPlay('u1', 'Swamp', { now: 200, final: true }), 'final swamp forced');
   assert(!gate.shouldPlay('u1', 'Grasslands', { now: 200, final: true }), 'final same terrain not forced');
   assert(gate.shouldPlay('u2', 'Grasslands', { now: 200 }), 'gate is per entity');
+});
+
+test('byTerrain/byTarget keys match terrains.json/entities.json (typo check)', () => {
+  // The schemas deliberately do not enum these keys: the canonical lists
+  // live in terrains.json/entities.json, so adding a terrain or entity
+  // must not require a schema edit. This cross-check catches misspellings.
+  const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
+  const terrains = new Set(load('../definitions/terrains.json').map((t) => t.name));
+  const entities = new Set(load('../definitions/entities.json').map((e) => e.name));
+  const bad = [];
+  const walk = (node, where) => {
+    if (!node || typeof node !== 'object') return;
+    for (const [key, value] of Object.entries(node)) {
+      if ((key === 'byTerrain' || key === 'byTarget') && value && typeof value === 'object') {
+        const known = key === 'byTerrain' ? terrains : entities;
+        for (const name of Object.keys(value)) {
+          if (name !== '*' && !known.has(name)) bad.push(`${where}.${key}.${name}`);
+        }
+      }
+      walk(value, `${where}.${key}`);
+    }
+  };
+  walk(load('../definitions/audio.json'), 'audio.json');
+  walk(load('../definitions/entities.json'), 'entities.json');
+  assertEq(bad, [], 'unknown byTerrain/byTarget keys');
 });
 
 console.log(`\naudioResolver: ${passed} passed, ${failed} failed`);
