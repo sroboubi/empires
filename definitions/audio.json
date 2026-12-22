@@ -3,7 +3,486 @@
     "basePath": "assets/audio/",
     "ui": {
       "click": "ui_click.mp3",
-      "turn": "ui_turn.mp3"
-    }
+      "turn": "ui_turn.mp3",
+      "open": null,
+      "close": null,
+      "invalid": "other/reject1.mp3"
+    },
+    "events": {
+      "chat": null,
+      "trade": ["other/coins1.mp3", "other/coins2.mp3", "other/coins3.mp3", "other/coins4.mp3"],
+      "victory": null,
+      "defeat": null,
+      "error": "other/reject1.mp3",
+      "treasure": "other/treasure.mp3",
+      "barbarian": null,
+      "ruins": null
+    },
+    "diplomacy": {
+      "offer": null,
+      "trade_accept": null,
+      "trade_counter": null,
+      "trade_decline": null
+    },
+    "rules": [
+      {
+        "entity": ["barbarian", "barbarianPrincess", "barbarianChief", "swordsman", "knight", "horseman"],
+        "event": "action",
+        "action": "attack",
+        "target": ["village", "temple", "tower", "forge", "lumberMill", "mine", "farm", "camp", "barracks"],
+        "sfx": ["combat/melee-hit-wood.mp3", "combat/wood-impact1.mp3", "combat/wood-impact2.mp3"]
+      },
+      {
+        "entity": [
+          "barbarian",
+          "barbarianPrincess",
+          "barbarianChief",
+          "swordsman",
+          "knight",
+          "horseman",
+          "assassin"
+        ],
+        "event": "action",
+        "action": "attack",
+        "target": ["knight"],
+        "sfx": "combat/melee-impact-shield.mp3"
+      },
+      {
+        "entity": ["barbarian", "barbarianPrincess", "barbarianChief", "swordsman", "knight", "horseman"],
+        "event": "action",
+        "action": "attack",
+        "target": ["catapult"],
+        "sfx": ["combat/wood-impact-heavy.mp3", "combat/heavy-impact1.mp3"]
+      },
+      {
+        "entity": ["longbowman", "bowman", "tower"],
+        "event": "action",
+        "action": "attack",
+        "target": [
+          "village",
+          "temple",
+          "tower",
+          "forge",
+          "lumberMill",
+          "mine",
+          "farm",
+          "camp",
+          "barracks",
+          "catapult"
+        ],
+        "sfx": "combat/arrow-hit-wood.mp3"
+      },
+      {
+        "entity": ["longbowman", "bowman", "tower"],
+        "event": "action",
+        "action": "attack",
+        "target": ["knight"],
+        "sfx": "combat/arrow-impact-armor.mp3"
+      },
+      {
+        "entity": ["longbowman", "bowman", "tower"],
+        "event": "action",
+        "action": "attack",
+        "target": [
+          "barbarian",
+          "barbarianPrincess",
+          "barbarianChief",
+          "pikeman",
+          "scout",
+          "medic",
+          "swordsman",
+          "longbowman",
+          "worker",
+          "settler",
+          "bowman",
+          "horseman",
+          "assassin"
+        ],
+        "sfx": "combat/arrow-soft-impact.mp3"
+      },
+      {
+        "entity": ["catapult"],
+        "event": "action",
+        "action": "attack",
+        "target": ["village", "temple", "tower", "forge", "lumberMill", "mine", "farm", "camp", "barracks"],
+        "sfx": "combat/catapult-impact-building.mp3"
+      },
+      {
+        "entity": ["worker"],
+        "event": "action",
+        "action": "repair",
+        "target": ["catapult"],
+        "sfx": "build/chain-pull.mp3"
+      },
+      {
+        "entity": ["worker"],
+        "event": "action",
+        "action": "repair",
+        "target": ["forge"],
+        "sfx": ["build/anvil-hammer1.mp3", "build/anvil-hammer2.mp3"]
+      },
+      {
+        "entity": ["worker"],
+        "event": "action",
+        "action": "repair",
+        "target": ["mine", "tower", "temple"],
+        "sfx": "build/rock-placement1.mp3"
+      },
+      {
+        "entity": ["worker"],
+        "event": "action",
+        "action": "repair",
+        "target": ["village"],
+        "sfx": ["build.mp3", "combat/wood-impact1.mp3", "combat/wood-impact2.mp3"]
+      },
+      {
+        "entity": ["worker"],
+        "event": "action",
+        "action": "build",
+        "target": ["forge", "temple"],
+        "sfx": ["build/anvil-hammer1.mp3", "build/anvil-hammer2.mp3"]
+      },
+      {
+        "entity": ["worker"],
+        "event": "action",
+        "action": "build",
+        "target": ["mine", "tower"],
+        "sfx": "build/rock-placement1.mp3"
+      },
+      {
+        "entity": ["worker"],
+        "event": "action",
+        "action": "build",
+        "target": ["lumberMill", "farm", "camp", "barracks"],
+        "sfx": ["build.mp3", "combat/wood-impact1.mp3", "combat/wood-impact2.mp3"]
+      },
+      {
+        "entity": ["settler"],
+        "event": "action",
+        "action": "build",
+        "target": ["village"],
+        "sfx": ["build.mp3", "combat/wood-impact1.mp3", "combat/wood-impact2.mp3"]
+      },
+      {
+        "entity": ["horseman"],
+        "event": "action",
+        "action": "move",
+        "terrain": ["Grasslands", "Tundra"],
+        "sfx": [
+          "movement/horse-soft1.mp3",
+          "movement/horse-soft2.mp3",
+          "movement/horse-soft3.mp3",
+          "movement/horse1.mp3",
+          "movement/horse2.mp3"
+        ]
+      },
+      {
+        "entity": ["horseman"],
+        "event": "action",
+        "action": "move",
+        "terrain": ["Desert"],
+        "sfx": ["movement/horse-soft1.mp3", "movement/horse-soft2.mp3", "movement/horse-soft3.mp3"]
+      },
+      {
+        "entity": ["horseman"],
+        "event": "action",
+        "action": "move",
+        "terrain": ["Swamp"],
+        "sfx": [
+          "movement/swamp1.mp3",
+          "movement/swamp2.mp3",
+          "movement/swamp3.mp3",
+          "movement/swamp4.mp3",
+          "movement/swamp5.mp3",
+          "movement/swamp6.mp3",
+          "movement/swamp7.mp3",
+          "movement/swamp8.mp3"
+        ]
+      },
+      {
+        "entity": ["horseman"],
+        "event": "action",
+        "action": "move",
+        "terrain": ["FootHills"],
+        "sfx": [
+          "movement/horse1.mp3",
+          "movement/horse2.mp3",
+          "movement/horse-hard.mp3",
+          "movement/horse-hard2.mp3"
+        ]
+      },
+      {
+        "entity": ["horseman"],
+        "event": "action",
+        "action": "move",
+        "terrain": ["Hills"],
+        "sfx": ["movement/horse-hill.mp3", "movement/horse-hard.mp3", "movement/horse-hard2.mp3"]
+      },
+      {
+        "entity": ["horseman"],
+        "event": "action",
+        "action": "move",
+        "terrain": ["Mountains"],
+        "sfx": [
+          "movement/horse-mountain.mp3",
+          "movement/horse-mountain2.mp3",
+          "movement/horse-hard.mp3",
+          "movement/horse-hard2.mp3"
+        ]
+      },
+      {
+        "entity": ["horseman"],
+        "event": "action",
+        "action": "move",
+        "terrain": ["SnowyHills", "SnowyMountains"],
+        "sfx": ["movement/snow1.mp3", "movement/snow2.mp3", "movement/snow3.mp3", "movement/snow4.mp3"]
+      },
+      {
+        "entity": ["barracks"],
+        "event": "action",
+        "action": "build",
+        "target": ["catapult"],
+        "sfx": "build/chain-pull.mp3"
+      },
+      {
+        "entity": ["barbarian", "barbarianPrincess", "swordsman"],
+        "event": "action",
+        "action": "attack",
+        "sfx": ["sword_attack.mp3", "combat/sword1.mp3"]
+      },
+      {
+        "entity": ["barbarianChief", "horseman"],
+        "event": "action",
+        "action": "attack",
+        "sfx": ["sword_attack.mp3", "combat/sword1.mp3", "combat/heavy-impact1.mp3"]
+      },
+      {
+        "entity": ["knight"],
+        "event": "action",
+        "action": "attack",
+        "sfx": ["combat/heavy-impact1.mp3", "combat/heavy-impact2.mp3"]
+      },
+      {
+        "entity": ["longbowman", "bowman", "tower"],
+        "event": "action",
+        "action": "attack",
+        "sfx": "bow_attack.mp3"
+      },
+      {
+        "entity": ["catapult"],
+        "event": "action",
+        "action": "move",
+        "sfx": "movement/catapult.mp3"
+      },
+      {
+        "entity": ["catapult"],
+        "event": "action",
+        "action": "attack",
+        "sfx": "combat/catapult-impact.mp3"
+      },
+      {
+        "entity": ["worker", "settler"],
+        "event": "action",
+        "action": "attack",
+        "sfx": ["combat/wood-impact1.mp3", "combat/wood-impact2.mp3"]
+      },
+      {
+        "entity": ["worker"],
+        "event": "action",
+        "action": "repair",
+        "sfx": ["build.mp3", "combat/wood-impact1.mp3", "combat/wood-impact2.mp3"]
+      },
+      {
+        "entity": ["worker", "settler"],
+        "event": "action",
+        "action": "build",
+        "sfx": ["build.mp3", "combat/wood-impact1.mp3", "combat/wood-impact2.mp3"]
+      },
+      {
+        "entity": ["assassin"],
+        "event": "action",
+        "action": "attack",
+        "sfx": ["combat/dagger1.mp3", "combat/dagger2.mp3"]
+      },
+      {
+        "entity": ["village", "barracks"],
+        "event": "destroy",
+        "sfx": "combat/wood-crumble.mp3"
+      },
+      {
+        "entity": ["village", "temple", "barracks"],
+        "event": "action",
+        "action": "build",
+        "sfx": "build.mp3"
+      },
+      {
+        "entity": ["forge"],
+        "event": "select",
+        "sfx": "build/forge-select.mp3"
+      },
+      {
+        "entity": ["lumberMill"],
+        "event": "select",
+        "sfx": ["build/lumber-mill1.mp3", "build/lumber-mill2.mp3"]
+      },
+      {
+        "entity": ["lumberMill", "farm", "camp"],
+        "event": "destroy",
+        "sfx": ["combat/shatter-light.mp3", "combat/crumble-light.mp3"]
+      },
+      {
+        "kind": "unit",
+        "event": "action",
+        "action": "move",
+        "terrain": ["Grasslands", "Tundra"],
+        "sfx": [
+          "movement/grass-step1.mp3",
+          "movement/grass-step2.mp3",
+          "movement/grass-step3.mp3",
+          "movement/grass-step4.mp3",
+          "movement/grass-step5.mp3",
+          "movement/grass-step6.mp3",
+          "movement/grass-step7.mp3",
+          "movement/grass-step8.mp3"
+        ]
+      },
+      {
+        "kind": "unit",
+        "event": "action",
+        "action": "move",
+        "terrain": ["Desert"],
+        "sfx": ["movement/sand1.mp3", "movement/sand2.mp3"]
+      },
+      {
+        "kind": "unit",
+        "event": "action",
+        "action": "move",
+        "terrain": ["Swamp"],
+        "sfx": [
+          "movement/swamp1.mp3",
+          "movement/swamp2.mp3",
+          "movement/swamp3.mp3",
+          "movement/swamp4.mp3",
+          "movement/swamp5.mp3",
+          "movement/swamp6.mp3",
+          "movement/swamp7.mp3",
+          "movement/swamp8.mp3"
+        ]
+      },
+      {
+        "kind": "unit",
+        "event": "action",
+        "action": "move",
+        "terrain": ["FootHills"],
+        "sfx": ["movement/foothill-step1.mp3", "movement/foothill-step2.mp3"]
+      },
+      {
+        "kind": "unit",
+        "event": "action",
+        "action": "move",
+        "terrain": ["Hills"],
+        "sfx": [
+          "movement/hill-step1.mp3",
+          "movement/hill-step2.mp3",
+          "movement/hill-step3.mp3",
+          "movement/hill-step4.mp3"
+        ]
+      },
+      {
+        "kind": "unit",
+        "event": "action",
+        "action": "move",
+        "terrain": ["Mountains"],
+        "sfx": ["movement/mountain1.mp3", "movement/mountain2.mp3", "movement/mountain3.mp3"]
+      },
+      {
+        "kind": "unit",
+        "event": "action",
+        "action": "move",
+        "terrain": ["SnowyHills", "SnowyMountains"],
+        "sfx": ["movement/snow1.mp3", "movement/snow2.mp3", "movement/snow3.mp3", "movement/snow4.mp3"]
+      },
+      {
+        "kind": "unit",
+        "event": "select",
+        "sfx": "select_unit.mp3"
+      },
+      {
+        "kind": "unit",
+        "event": "damage",
+        "sfx": ["damage_unit.mp3", "combat/melee-impact-light.mp3"]
+      },
+      {
+        "kind": "unit",
+        "event": "destroy",
+        "sfx": ["combat/fatal1.mp3", "combat/fatal2.mp3"]
+      },
+      {
+        "kind": "unit",
+        "event": "action",
+        "action": "move",
+        "sfx": "move.mp3"
+      },
+      {
+        "kind": "unit",
+        "event": "action",
+        "action": "attack",
+        "sfx": ["combat/melee-impact-light.mp3", "combat/wood-impact1.mp3"]
+      },
+      {
+        "kind": "unit",
+        "event": "action",
+        "action": "repair",
+        "sfx": null
+      },
+      {
+        "kind": "unit",
+        "event": "action",
+        "action": "build",
+        "sfx": "build.mp3"
+      },
+      {
+        "kind": "construct",
+        "event": "select",
+        "sfx": "select_unit.mp3"
+      },
+      {
+        "kind": "construct",
+        "event": "damage",
+        "sfx": [
+          "damage_building.mp3",
+          "combat/wood-impact1.mp3",
+          "combat/wood-impact2.mp3",
+          "combat/melee-hit-wood.mp3"
+        ]
+      },
+      {
+        "kind": "construct",
+        "event": "destroy",
+        "sfx": ["combat/building-crumble.mp3", "combat/building-crumble2.mp3"]
+      },
+      {
+        "kind": "construct",
+        "event": "action",
+        "action": "attack",
+        "sfx": "bow_attack.mp3"
+      },
+      {
+        "kind": "construct",
+        "event": "action",
+        "action": "build",
+        "sfx": "build.mp3"
+      },
+      {
+        "kind": "unit",
+        "event": "action",
+        "sfx": null
+      },
+      {
+        "kind": "construct",
+        "event": "action",
+        "sfx": null
+      }
+    ]
   }
 }

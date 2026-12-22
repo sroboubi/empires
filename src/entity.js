@@ -2,6 +2,7 @@ import { camelToTitle, calculateAttackMultiplier, showToast, displayNum } from '
 import { HexGrid } from './hexGrid.js';
 import { spawnDamageText, spawnParticleBurst, queueEntityMoveAnimation } from './renderer.js';
 import { audio } from './audio.js';
+import { actorCueVisibility } from './audioResolver.js';
 import { applyResourceYieldBonus, checkTreasurePickup } from './resources.js';
 import { CONFIG } from './config.js';
 
@@ -472,14 +473,14 @@ export default class Entity {
   /**
    * Destroys the entity and cleans up all references.
    */
-  destroy() {
+  destroy(silent = false, { delayMs = 0, after = null } = {}) {
     this.destroyed = true;
     // M7: only play the destroy sound if a human can see the cell — the
     // old code played combat/build/destroy SFX for fog-hidden actions,
     // leaking that something happened out of sight. SHOW_ALL means the
     // watcher sees everything, so sound is fine there too.
-    if (CONFIG.SHOW_ALL || this.gameState?.isVisibleToHuman(this.cell)) {
-      audio.playEntitySfx(this, 'destroy');
+    if (!silent && (CONFIG.SHOW_ALL || this.gameState?.isVisibleToHuman(this.cell))) {
+      audio.playEntitySfx(this, 'destroy', { delayMs, after });
     }
     this.visibleCells.clear();
     if (this.owner && this.gameState) {
@@ -496,7 +497,7 @@ export default class Entity {
    * @param {Entity} [attacker] - Attacking entity reference
    * @returns {Object} { damageDealt, destroyed }
    */
-  receiveDamage(damage, attacker = null) {
+  receiveDamage(damage, attacker = null, { soundAfter = null } = {}) {
     let rawValue = 0;
     let damageType = 'blunt';
 
@@ -547,11 +548,11 @@ export default class Entity {
     }
 
     if (wasDestroyed) {
-      this.destroy();
+      this.destroy(false, { after: soundAfter });
     } else if (effectiveDamage > 0) {
       // M7: gate on human visibility (see destroy()).
       if (CONFIG.SHOW_ALL || this.gameState?.isVisibleToHuman(this.cell)) {
-        audio.playEntitySfx(this, 'damage');
+        audio.playEntitySfx(this, 'damage', { after: soundAfter });
       }
     }
 
@@ -713,13 +714,17 @@ export default class Entity {
 
           // Animate the unit walking the path. The renderer spawns the mesh
           // at the path start if needed, then walks it through each cell.
+          let moveAnimating = false;
           if (this.gameState && check.path && check.path.length > 1) {
-            queueEntityMoveAnimation(this, check.path, pathCellCosts, startVisible, endVisible);
+            moveAnimating = queueEntityMoveAnimation(this, check.path, pathCellCosts, startVisible, endVisible);
           }
 
-          // Collect treasure if the destination cell holds one
+          // Collect treasure if the destination cell holds one. The
+          // sound waits for the walk to finish and the last step to
+          // ring out, instead of overlapping the movement sounds.
           const pickup = checkTreasurePickup(this);
           if (pickup && pickup.rewarded && this.owner && !this.owner.isAI) {
+            audio.playEventAfterMove(this, 'treasure', { moving: moveAnimating });
             const rewards = Object.entries(pickup.granted || {}).map(([t, q]) => `+${q} ${t}`).join(', ');
             showToast(`${this.name} discovered ${pickup.treasureName} (${rewards})`, false, 5000);
           }
@@ -886,8 +891,36 @@ export default class Entity {
           }
 
           this.spendActionCost(check.cost, check.ordersRequired);
+          // Sequenced combat audio: the attacker's sound (bow draw,
+          // sword swing) plays first, the target's damage/destroy
+          // impact layer sequences after it ends. Playing
+          // the attack sound here — not in the UI after do() returns —
+          // is what guarantees the order (receiveDamage used to fire
+          // the impact synchronously, before the caller played the
+          // attack sound, so impacts were heard before the draw), and
+          // it covers AI/barbarian attacks as well as human ones.
+          // Fog-gated on the endpoint the cue describes: the clip
+          // names the attacker (and, via target rules, the target)
+          // and is positioned at the attacker, so a hidden attacker
+          // stays silent - the visible target's damage cue below is
+          // the feedback - and a hidden target never shapes the
+          // choice (generic attacker cue instead).
+          const attackCue = actorCueVisibility({
+            showAll: CONFIG.SHOW_ALL,
+            actorVisible: this.gameState?.isVisibleToHuman(this.cell),
+            otherVisible: this.gameState?.isVisibleToHuman(entity.cell),
+          });
+          let attackSound = null;
+          if (attackCue.play) {
+            attackSound = audio.playEntitySfx(this, 'action', {
+              action: 'Attack',
+              target: attackCue.includeOther ? entity : null,
+            });
+          }
           const targetHealthBefore = entity.health;
-          entity.receiveDamage({ ...this.damage, value: check.rawDamage }, this);
+          // Impact/damage/fatal sequences after the attack sound ends
+          // (its `ended` promise), never overlapping it.
+          entity.receiveDamage({ ...this.damage, value: check.rawDamage }, this, { soundAfter: attackSound?.ended || null });
           const actualDamage = targetHealthBefore - entity.health;
           this.state.battleExhaustion++;
 
@@ -987,6 +1020,7 @@ export default class Entity {
       const meta = this.gameState?.manifestData?.entities?.[buildable];
       this.actions.push({
         name: actionName,
+        buildTarget: buildable,
         canDo: (cell, entity) => {
           if (!this.active) return { possible: false, reason: "Worker is inactive." };
           if (!cell) return { possible: false, reason: "No target cell selected." };
@@ -1081,8 +1115,31 @@ export default class Entity {
             // L6: a treasure under the build site pays its reward instead of
             // vanishing silently. (checkTreasurePickup takes the collecting
             // unit; the build site is the cell that matters.)
+            // Build sound plays here (actor + buildable target), like
+            // Attack, so a treasure under the site can sequence after
+            // it ends and AI builds are audible too. Fog-gated like
+            // Attack: a hidden builder stays silent, and a hidden
+            // site never shapes the choice (no buildable/terrain, so
+            // the builder's generic build cue) or the position.
+            const buildCue = actorCueVisibility({
+              showAll: CONFIG.SHOW_ALL,
+              actorVisible: this.gameState?.isVisibleToHuman(this.cell),
+              otherVisible: this.gameState?.isVisibleToHuman(cell),
+            });
+            let buildSound = null;
+            if (buildCue.play) {
+              buildSound = audio.playEntitySfx(this, 'action', {
+                action: actionName,
+                targetName: buildCue.includeOther ? buildable : null,
+                terrain: buildCue.includeOther ? cell?.terrain?.name : null,
+              });
+            }
             if (cell.resource?.kind === 'treasure') {
-              checkTreasurePickup({ gameState: this.gameState, cell, owner: this.owner, name: this.name });
+              const pickup = checkTreasurePickup({ gameState: this.gameState, cell, owner: this.owner, name: this.name });
+              if (pickup && pickup.rewarded && this.owner && !this.owner.isAI
+                && (CONFIG.SHOW_ALL || this.gameState?.isVisibleToHuman(cell))) {
+                audio.playEvent('treasure', { after: buildSound?.ended || null, position: HexGrid.axialToPixel(cell.q, cell.r) });
+              }
             }
             // If building a construct on a resource cell, destroy the resources
             // before spawning so they don't interfere. The renderer's
@@ -1091,18 +1148,15 @@ export default class Entity {
               delete cell.resource;
             }
             const newEntity = this.gameState.spawnEntity(buildable, cell, this.owner);
-            if (newEntity) {
-              // M7: gate on human visibility (see destroy()).
-              if (CONFIG.SHOW_ALL || this.gameState?.isVisibleToHuman(cell)) {
-                audio.playEntitySfx(newEntity, 'build');
-              }
-            }
+            // No build sound on the new entity: the actor's Build action
+            // sound (played by the caller with the buildable as target)
+            // covers it. Playing both doubled the sound.
             const { x, z } = HexGrid.axialToPixel(cell.q, cell.r);
             spawnParticleBurst(x, cell.terrain.height, z, 0xcca055);
             if (this.state.buildCharges !== undefined) {
               this.state.buildCharges -= 1;
               if (this.state.buildCharges <= 0) {
-                this.destroy();
+                this.destroy(true);
               }
             }
 

@@ -2,27 +2,182 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "AudioDefinition",
   "type": "object",
-  "description": "Audio configuration: basePath, ui sounds, etc.",
+  "description": "Audio configuration: base path, UI/event/diplomacy sounds, and the ordered first-match rule list for entity sounds. Every sfx leaf is a file name, a variant list, or null.",
+  "additionalProperties": false,
   "properties": {
     "sfx": {
       "type": "object",
-      "description": "Global audio configuration: base path and UI sounds.",
+      "additionalProperties": false,
       "properties": {
         "basePath": {
           "type": "string",
+          "minLength": 1,
           "description": "Base path for all SFX file names"
         },
         "ui": {
           "type": "object",
-          "description": "UI event sounds (click, turn, ...)",
+          "description": "UI event sounds",
+          "additionalProperties": false,
           "properties": {
             "click": {
-              "type": "string"
+              "$ref": "#/$defs/soundRef"
             },
             "turn": {
-              "type": "string"
+              "$ref": "#/$defs/soundRef"
+            },
+            "open": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "close": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "invalid": {
+              "$ref": "#/$defs/soundRef"
             }
           }
+        },
+        "events": {
+          "type": "object",
+          "description": "Game event sounds",
+          "additionalProperties": false,
+          "properties": {
+            "chat": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "trade": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "victory": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "defeat": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "error": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "treasure": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "barbarian": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "ruins": {
+              "$ref": "#/$defs/soundRef"
+            }
+          }
+        },
+        "diplomacy": {
+          "type": "object",
+          "description": "Diplomacy sounds",
+          "additionalProperties": false,
+          "properties": {
+            "offer": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "trade_accept": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "trade_counter": {
+              "$ref": "#/$defs/soundRef"
+            },
+            "trade_decline": {
+              "$ref": "#/$defs/soundRef"
+            }
+          }
+        },
+        "rules": {
+          "type": "array",
+          "description": "Ordered entity-sound rules; first match wins, defaults are catch-all rules at the end.",
+          "items": {
+            "$ref": "#/$defs/rule"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "soundRef": {
+      "description": "A sound leaf: one file name, a list of variant file names picked by shuffle-bag, or null for intentionally silent. Paths are relative to sfx.basePath.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "rule": {
+      "description": "One entity-sound rule. Omitted fields match anything. entity/terrain/target names are cross-checked against entities.json/terrains.json by test.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sfx"
+      ],
+      "properties": {
+        "entity": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "description": "Actor entity names"
+        },
+        "kind": {
+          "enum": [
+            "unit",
+            "construct"
+          ]
+        },
+        "event": {
+          "enum": [
+            "select",
+            "damage",
+            "destroy",
+            "action"
+          ]
+        },
+        "action": {
+          "enum": [
+            "move",
+            "attack",
+            "repair",
+            "build",
+            "faceDirection",
+            "selfDestruct"
+          ]
+        },
+        "terrain": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "description": "Destination terrain names (move)"
+        },
+        "target": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "description": "Target entity names (attack/repair/build)"
+        },
+        "sfx": {
+          "$ref": "#/$defs/soundRef"
         }
       }
     }

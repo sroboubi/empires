@@ -1,4 +1,26 @@
 {
+  "$defs": {
+    "soundRef": {
+      "description": "A sound leaf: one file name, a list of variant file names picked by shuffle-bag, or null for intentionally silent. Paths are relative to sfx.basePath.",
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "Game pieces (Terrain, Units, Constructs) that can occupy the hex grid.",
   "items": {
@@ -154,41 +176,6 @@
           },
           "military": {
             "type": "number"
-          }
-        },
-        "type": "object"
-      },
-      "sfx": {
-        "additionalProperties": false,
-        "description": "Sound effect file names for entity events, relative to sfx.basePath. 'action' may be a file name or an object keyed by action name.",
-        "properties": {
-          "action": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "description": "Maps lowercased action names (e.g. move, attack) to file names; 'default' is the fallback.",
-                "type": "object"
-              }
-            ],
-            "description": "Played when the entity performs an action"
-          },
-          "build": {
-            "description": "Played when this construct finishes building",
-            "type": "string"
-          },
-          "damage": {
-            "description": "Played when the entity takes damage",
-            "type": "string"
-          },
-          "destroy": {
-            "description": "Played when the entity is destroyed",
-            "type": "string"
-          },
-          "select": {
-            "description": "Played when the entity is selected",
-            "type": "string"
           }
         },
         "type": "object"

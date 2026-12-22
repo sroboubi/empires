@@ -1,0 +1,91 @@
+{
+  "mapSize": 64,
+  "players": [
+    {
+      "id": 1,
+      "name": "Falcon",
+      "color": "#ff4d4d",
+      "controllerKey": "human"
+    },
+    {
+      "id": 2,
+      "name": "Anselm",
+      "color": "#3399ff",
+      "controllerKey": "adaptive"
+    },
+    {
+      "id": 3,
+      "name": "Bramble",
+      "color": "#ffcc00",
+      "controllerKey": "apex"
+    },
+    {
+      "id": 4,
+      "name": "Dagna",
+      "color": "#9966ff",
+      "controllerKey": "fable"
+    },
+    {
+      "id": 5,
+      "name": "Kaida",
+      "color": "#aa00ee",
+      "controllerKey": "opus"
+    },
+    {
+      "id": 6,
+      "name": "Yrsa",
+      "color": "#11bb22",
+      "controllerKey": "kestrel"
+    }
+  ],
+  "winCondition": {
+    "absoluteScore": 500,
+    "relativeScore": 2
+  },
+  "initialization": {
+    "orders": {
+      "max": 6,
+      "perTurn": 5
+    },
+    "startingResources": {
+      "gold": 200,
+      "wood": 300,
+      "iron": 300,
+      "food": 300,
+      "gems": 5
+    },
+    "startingUnits": {
+      "settler": 1,
+      "worker": 1,
+      "swordsman": 1,
+      "bowman": 1,
+      "catapult": 1,
+      "horseman": 1
+    }
+  },
+  "autoSave": {
+    "enabled": true,
+    "intervalTurns": 5,
+    "maxAutoSaves": 10
+  },
+  "barbarians": {
+    "horde": {
+      "barbarian": {
+        "min": 2,
+        "max": 4
+      },
+      "barbarianChief": {
+        "min": 1,
+        "max": 2
+      },
+      "barbarianPrincess": {
+        "min": 1,
+        "max": 1
+      }
+    },
+    "spawnFrequencyTurns": 10,
+    "maxNumber": 20,
+    "maxAge": 25,
+    "aggression": 1
+  }
+}
