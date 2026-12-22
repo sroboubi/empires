@@ -1119,7 +1119,7 @@ export default class Entity {
             if (cell.resource?.kind === 'treasure') {
               const pickup = checkTreasurePickup({ gameState: this.gameState, cell, owner: this.owner, name: this.name });
               if (pickup && pickup.rewarded && this.owner && !this.owner.isAI) {
-                audio.playEvent('treasure', { after: buildSound?.ended || null });
+                audio.playEvent('treasure', { after: buildSound?.ended || null, position: HexGrid.axialToPixel(cell.q, cell.r) });
               }
             }
             // If building a construct on a resource cell, destroy the resources

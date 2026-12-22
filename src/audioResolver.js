@@ -250,10 +250,12 @@ export function listenerPoint(camera, target) {
 /**
  * Distance attenuation + left/right pan for a sound at `source`
  * relative to `listener`, with `right` the camera's right vector in
- * the ground plane. Reference distances scale with camera distance so
- * zooming out does not mute the whole map: at the listener gain is 1,
- * at refDistance it is 0.5, floored at minGain so visible edge sounds
- * stay audible. Pan is clamped to +-0.8 (never fully one ear).
+ * the ground plane. Reference distance scales with camera distance so
+ * zooming out does not mute the whole map. Inverse-square-ish
+ * falloff: gain 1 at the listener, 0.5 at refDistance, 0.2 at
+ * 2x ref, ~0.1 at 3x ref — below the cutoff gain the caller skips
+ * the sound entirely, so distant AI activity is silent, not faint.
+ * Pan is clamped to +-0.8 (never fully one ear).
  */
 export function spatialMix(source, listener, right) {
   if (!source || !listener) return { gain: 1, pan: 0 };
@@ -261,8 +263,9 @@ export function spatialMix(source, listener, right) {
   const dz = source.z - listener.z;
   const dist = Math.hypot(dx, dz);
   const camDist = listener.cameraDistance || 30;
-  const refDistance = Math.max(12, camDist * 0.45);
-  const gain = Math.max(0.15, refDistance / (refDistance + dist));
+  const refDistance = Math.max(12, camDist * 0.6);
+  const ratio = dist / refDistance;
+  const gain = 1 / (1 + ratio * ratio);
   let pan = 0;
   if (right && (right.x || right.z)) {
     const len = Math.hypot(right.x, right.z) || 1;

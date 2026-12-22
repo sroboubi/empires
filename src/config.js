@@ -34,6 +34,7 @@ export var CONFIG = {
   AUDIO_MOVE_VOLUME: 1.5, // movement step gain vs other SFX; >1 boosts quiet steps (query-param overridable)
   AUDIO_SEQUENCE_GAP_MS: 40, // gap between sequenced paired sounds, after the first ends (query-param overridable)
   AUDIO_SPATIAL_ENABLED: true, // distance attenuation + left/right pan for positioned sounds (query-param overridable)
+  AUDIO_SPATIAL_CUTOFF_GAIN: 0.12, // positioned sounds quieter than this after attenuation are not played at all (query-param overridable)
   CHAT_MESSAGE_PORTRAIT_SIZE: 96, // leader portrait beside a chat message, px (query-param overridable)
   CHAT_HEADER_PORTRAIT_SIZE: 40,  // leader portrait at the top of the chat modal, px (query-param overridable)
   SHADOW_CAMERA_SCALE: 1.1,  // static pop-free shadow bound = (panRange + maxZoom) * this (query-param overridable)

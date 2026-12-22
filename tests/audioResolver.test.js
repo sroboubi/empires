@@ -243,11 +243,13 @@ test('spatialMix attenuates with distance and pans left/right', () => {
   const centre = spatialMix({ x: 0, z: 0 }, listener, right);
   assertEq(centre, { gain: 1, pan: 0 }, 'at listener');
   const east = spatialMix({ x: 24, z: 0 }, listener, right);
-  assert(east.gain < 0.6 && east.gain >= 0.15, `east attenuated, gain=${east.gain}`);
+  assert(east.gain === 0.5, `at refDistance gain is 0.5, got ${east.gain}`);
   assert(east.pan > 0.5, `east pans right, pan=${east.pan}`);
+  const far = spatialMix({ x: 72, z: 0 }, listener, right);
+  assert(far.gain < 0.12, `3x refDistance below cutoff, gain=${far.gain}`);
   const west = spatialMix({ x: -1000, z: 0 }, listener, right);
   assertEq(west.pan, -0.8, 'pan clamped');
-  assertEq(west.gain, 0.15, 'gain floored');
+  assert(west.gain < 0.01, `very far is effectively silent, gain=${west.gain}`);
   assertEq(spatialMix(null, listener, right), { gain: 1, pan: 0 }, 'unpositioned is centred');
 });
 

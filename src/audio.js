@@ -208,6 +208,12 @@ class AudioManager {
     const now = performance.now();
     if (!force && now - (this.lastPlay.get(filename) || 0) < RETRIGGER_MS) return false;
     if (this.activeVoices >= MAX_VOICES) return false;
+    // Far enough away = silent, not faint: distant AI activity should
+    // not be heard while looking at your own units across the map.
+    const spatial = this._spatialFor(position);
+    const cutoff = Number.isFinite(CONFIG.AUDIO_SPATIAL_CUTOFF_GAIN)
+      ? CONFIG.AUDIO_SPATIAL_CUTOFF_GAIN : 0.12;
+    if (position && spatial.gain < cutoff) return false;
     this.lastPlay.set(filename, now);
     this._ensureContext();
     if (!this.ctx || this.ctx.state !== 'running') return false;
@@ -228,7 +234,6 @@ class AudioManager {
         const gain = this.ctx.createGain();
         // Volume may exceed 1 for quiet layers (movement steps use
         // AUDIO_MOVE_VOLUME); cap at 3 so a config typo cannot blast.
-        const spatial = this._spatialFor(position);
         gain.gain.value = Math.min(3, Math.max(0, volume * spatial.gain));
         src.connect(gain);
         if (spatial.pan && this.ctx.createStereoPanner) {
@@ -284,7 +289,10 @@ class AudioManager {
       defaultEntity: this.defaultEntity,
       defaultConstruct: this.defaultConstruct,
     });
-    if (!ctx.position) ctx.position = cellPosition(entity?.cell, CONFIG.HEX_SIZE);
+    // Select is UI feedback — always audible, never attenuated away.
+    if (!ctx.position && eventName !== 'select') {
+      ctx.position = cellPosition(entity?.cell, CONFIG.HEX_SIZE);
+    }
     return this.playSoundRef(ref, ctx);
   }
 
