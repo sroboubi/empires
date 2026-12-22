@@ -57,69 +57,7 @@
     "score": {
       "military": 0,
       "economic": 0
-    },
-    "sfx": {
-        "action": {
-          "attack": {
-            "default": [
-              "sword_attack.mp3",
-              "combat/sword1.mp3"
-            ],
-            "byTarget": {
-              "village": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "temple": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "tower": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "forge": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "lumberMill": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "mine": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "farm": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "camp": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "barracks": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "knight": "combat/melee-impact-shield.mp3",
-              "catapult": [
-                "combat/wood-impact-heavy.mp3",
-                "combat/heavy-impact1.mp3"
-              ]
-            }
-          }
-        }
-      }
+    }
   },
   {
     "name": "barbarianPrincess",
@@ -179,69 +117,7 @@
     "score": {
       "military": 0,
       "economic": 0
-    },
-    "sfx": {
-        "action": {
-          "attack": {
-            "default": [
-              "sword_attack.mp3",
-              "combat/sword1.mp3"
-            ],
-            "byTarget": {
-              "village": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "temple": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "tower": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "forge": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "lumberMill": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "mine": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "farm": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "camp": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "barracks": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "knight": "combat/melee-impact-shield.mp3",
-              "catapult": [
-                "combat/wood-impact-heavy.mp3",
-                "combat/heavy-impact1.mp3"
-              ]
-            }
-          }
-        }
-      }
+    }
   },
   {
     "name": "barbarianChief",
@@ -301,70 +177,7 @@
     "score": {
       "military": 0,
       "economic": 0
-    },
-    "sfx": {
-        "action": {
-          "attack": {
-            "default": [
-              "sword_attack.mp3",
-              "combat/sword1.mp3",
-              "combat/heavy-impact1.mp3"
-            ],
-            "byTarget": {
-              "village": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "temple": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "tower": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "forge": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "lumberMill": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "mine": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "farm": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "camp": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "barracks": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "knight": "combat/melee-impact-shield.mp3",
-              "catapult": [
-                "combat/wood-impact-heavy.mp3",
-                "combat/heavy-impact1.mp3"
-              ]
-            }
-          }
-        }
-      }
+    }
   },
   {
     "name": "pikeman",
@@ -610,69 +423,7 @@
     "score": {
       "military": 10,
       "economic": 0
-    },
-    "sfx": {
-        "action": {
-          "attack": {
-            "default": [
-              "sword_attack.mp3",
-              "combat/sword1.mp3"
-            ],
-            "byTarget": {
-              "village": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "temple": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "tower": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "forge": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "lumberMill": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "mine": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "farm": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "camp": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "barracks": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "knight": "combat/melee-impact-shield.mp3",
-              "catapult": [
-                "combat/wood-impact-heavy.mp3",
-                "combat/heavy-impact1.mp3"
-              ]
-            }
-          }
-        }
-      }
+    }
   },
   {
     "name": "knight",
@@ -734,131 +485,7 @@
     "score": {
       "military": 20,
       "economic": 0
-    },
-    "sfx": {
-        "action": {
-          "move": {
-            "byTerrain": {
-              "Grasslands": [
-                "movement/horse-soft1.mp3",
-                "movement/horse-soft2.mp3",
-                "movement/horse-soft3.mp3",
-                "movement/horse1.mp3",
-                "movement/horse2.mp3"
-              ],
-              "Tundra": [
-                "movement/horse-soft1.mp3",
-                "movement/horse-soft2.mp3",
-                "movement/horse-soft3.mp3",
-                "movement/horse1.mp3",
-                "movement/horse2.mp3"
-              ],
-              "Desert": [
-                "movement/horse-soft1.mp3",
-                "movement/horse-soft2.mp3",
-                "movement/horse-soft3.mp3"
-              ],
-              "Swamp": [
-                "movement/swamp1.mp3",
-                "movement/swamp2.mp3",
-                "movement/swamp3.mp3",
-                "movement/swamp4.mp3",
-                "movement/swamp5.mp3",
-                "movement/swamp6.mp3",
-                "movement/swamp7.mp3",
-                "movement/swamp8.mp3"
-              ],
-              "FootHills": [
-                "movement/horse1.mp3",
-                "movement/horse2.mp3",
-                "movement/horse-hard.mp3",
-                "movement/horse-hard2.mp3"
-              ],
-              "Hills": [
-                "movement/horse-hill.mp3",
-                "movement/horse-hard.mp3",
-                "movement/horse-hard2.mp3"
-              ],
-              "Mountains": [
-                "movement/horse-mountain.mp3",
-                "movement/horse-mountain2.mp3",
-                "movement/horse-hard.mp3",
-                "movement/horse-hard2.mp3"
-              ],
-              "SnowyHills": [
-                "movement/snow1.mp3",
-                "movement/snow2.mp3",
-                "movement/snow3.mp3",
-                "movement/snow4.mp3"
-              ],
-              "SnowyMountains": [
-                "movement/snow1.mp3",
-                "movement/snow2.mp3",
-                "movement/snow3.mp3",
-                "movement/snow4.mp3"
-              ]
-            }
-          },
-          "attack": {
-            "default": [
-              "combat/heavy-impact1.mp3",
-              "combat/heavy-impact2.mp3"
-            ],
-            "byTarget": {
-              "village": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "temple": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "tower": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "forge": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "lumberMill": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "mine": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "farm": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "camp": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "barracks": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "knight": "combat/melee-impact-shield.mp3",
-              "catapult": [
-                "combat/wood-impact-heavy.mp3",
-                "combat/heavy-impact1.mp3"
-              ]
-            }
-          }
-        }
-      }
+    }
   },
   {
     "name": "longbowman",
@@ -922,40 +549,7 @@
     "score": {
       "military": 15,
       "economic": 0
-    },
-    "sfx": {
-        "action": {
-          "attack": {
-            "default": "bow_attack.mp3",
-            "byTarget": {
-              "village": "combat/arrow-hit-wood.mp3",
-              "temple": "combat/arrow-hit-wood.mp3",
-              "tower": "combat/arrow-hit-wood.mp3",
-              "forge": "combat/arrow-hit-wood.mp3",
-              "lumberMill": "combat/arrow-hit-wood.mp3",
-              "mine": "combat/arrow-hit-wood.mp3",
-              "farm": "combat/arrow-hit-wood.mp3",
-              "camp": "combat/arrow-hit-wood.mp3",
-              "barracks": "combat/arrow-hit-wood.mp3",
-              "knight": "combat/arrow-impact-armor.mp3",
-              "catapult": "combat/arrow-hit-wood.mp3",
-              "barbarian": "combat/arrow-soft-impact.mp3",
-              "barbarianPrincess": "combat/arrow-soft-impact.mp3",
-              "barbarianChief": "combat/arrow-soft-impact.mp3",
-              "pikeman": "combat/arrow-soft-impact.mp3",
-              "scout": "combat/arrow-soft-impact.mp3",
-              "medic": "combat/arrow-soft-impact.mp3",
-              "swordsman": "combat/arrow-soft-impact.mp3",
-              "longbowman": "combat/arrow-soft-impact.mp3",
-              "worker": "combat/arrow-soft-impact.mp3",
-              "settler": "combat/arrow-soft-impact.mp3",
-              "bowman": "combat/arrow-soft-impact.mp3",
-              "horseman": "combat/arrow-soft-impact.mp3",
-              "assassin": "combat/arrow-soft-impact.mp3"
-            }
-          }
-        }
-      }
+    }
   },
   {
     "name": "catapult",
@@ -1024,31 +618,7 @@
     "score": {
       "military": 18,
       "economic": 0
-    },
-    "sfx": {
-        "action": {
-          "move": {
-            "default": "movement/catapult.mp3",
-            "byTerrain": {
-              "*": "movement/catapult.mp3"
-            }
-          },
-          "attack": {
-            "default": "combat/catapult-impact.mp3",
-            "byTarget": {
-              "village": "combat/catapult-impact-building.mp3",
-              "temple": "combat/catapult-impact-building.mp3",
-              "tower": "combat/catapult-impact-building.mp3",
-              "forge": "combat/catapult-impact-building.mp3",
-              "lumberMill": "combat/catapult-impact-building.mp3",
-              "mine": "combat/catapult-impact-building.mp3",
-              "farm": "combat/catapult-impact-building.mp3",
-              "camp": "combat/catapult-impact-building.mp3",
-              "barracks": "combat/catapult-impact-building.mp3"
-            }
-          }
-        }
-      }
+    }
   },
   {
     "name": "worker",
@@ -1128,78 +698,7 @@
     "score": {
       "military": 1,
       "economic": 2
-    },
-    "sfx": {
-        "action": {
-          "attack": {
-            "default": [
-              "combat/wood-impact1.mp3",
-              "combat/wood-impact2.mp3"
-            ]
-          },
-          "repair": {
-            "default": [
-              "build.mp3",
-              "combat/wood-impact1.mp3",
-              "combat/wood-impact2.mp3"
-            ],
-            "byTarget": {
-              "catapult": "build/chain-pull.mp3",
-              "forge": [
-                "build/anvil-hammer1.mp3",
-                "build/anvil-hammer2.mp3"
-              ],
-              "mine": "build/rock-placement1.mp3",
-              "tower": "build/rock-placement1.mp3",
-              "temple": "build/rock-placement1.mp3",
-              "village": [
-                "build.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ]
-            }
-          },
-          "build": {
-            "default": [
-              "build.mp3",
-              "combat/wood-impact1.mp3",
-              "combat/wood-impact2.mp3"
-            ],
-            "byTarget": {
-              "forge": [
-                "build/anvil-hammer1.mp3",
-                "build/anvil-hammer2.mp3"
-              ],
-              "mine": "build/rock-placement1.mp3",
-              "tower": "build/rock-placement1.mp3",
-              "temple": [
-                "build/anvil-hammer1.mp3",
-                "build/anvil-hammer2.mp3"
-              ],
-              "lumberMill": [
-                "build.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "farm": [
-                "build.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "camp": [
-                "build.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "barracks": [
-                "build.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ]
-            }
-          }
-        }
-      }
+    }
   },
   {
     "name": "settler",
@@ -1261,31 +760,7 @@
     "score": {
       "military": 1,
       "economic": 4
-    },
-    "sfx": {
-        "action": {
-          "attack": {
-            "default": [
-              "combat/wood-impact1.mp3",
-              "combat/wood-impact2.mp3"
-            ]
-          },
-          "build": {
-            "default": [
-              "build.mp3",
-              "combat/wood-impact1.mp3",
-              "combat/wood-impact2.mp3"
-            ],
-            "byTarget": {
-              "village": [
-                "build.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ]
-            }
-          }
-        }
-      }
+    }
   },
   {
     "name": "bowman",
@@ -1348,40 +823,7 @@
     "score": {
       "military": 10,
       "economic": 0
-    },
-    "sfx": {
-        "action": {
-          "attack": {
-            "default": "bow_attack.mp3",
-            "byTarget": {
-              "village": "combat/arrow-hit-wood.mp3",
-              "temple": "combat/arrow-hit-wood.mp3",
-              "tower": "combat/arrow-hit-wood.mp3",
-              "forge": "combat/arrow-hit-wood.mp3",
-              "lumberMill": "combat/arrow-hit-wood.mp3",
-              "mine": "combat/arrow-hit-wood.mp3",
-              "farm": "combat/arrow-hit-wood.mp3",
-              "camp": "combat/arrow-hit-wood.mp3",
-              "barracks": "combat/arrow-hit-wood.mp3",
-              "knight": "combat/arrow-impact-armor.mp3",
-              "catapult": "combat/arrow-hit-wood.mp3",
-              "barbarian": "combat/arrow-soft-impact.mp3",
-              "barbarianPrincess": "combat/arrow-soft-impact.mp3",
-              "barbarianChief": "combat/arrow-soft-impact.mp3",
-              "pikeman": "combat/arrow-soft-impact.mp3",
-              "scout": "combat/arrow-soft-impact.mp3",
-              "medic": "combat/arrow-soft-impact.mp3",
-              "swordsman": "combat/arrow-soft-impact.mp3",
-              "longbowman": "combat/arrow-soft-impact.mp3",
-              "worker": "combat/arrow-soft-impact.mp3",
-              "settler": "combat/arrow-soft-impact.mp3",
-              "bowman": "combat/arrow-soft-impact.mp3",
-              "horseman": "combat/arrow-soft-impact.mp3",
-              "assassin": "combat/arrow-soft-impact.mp3"
-            }
-          }
-        }
-      }
+    }
   },
   {
     "name": "horseman",
@@ -1442,132 +884,7 @@
     "score": {
       "military": 15,
       "economic": 0
-    },
-    "sfx": {
-        "action": {
-          "move": {
-            "byTerrain": {
-              "Grasslands": [
-                "movement/horse-soft1.mp3",
-                "movement/horse-soft2.mp3",
-                "movement/horse-soft3.mp3",
-                "movement/horse1.mp3",
-                "movement/horse2.mp3"
-              ],
-              "Tundra": [
-                "movement/horse-soft1.mp3",
-                "movement/horse-soft2.mp3",
-                "movement/horse-soft3.mp3",
-                "movement/horse1.mp3",
-                "movement/horse2.mp3"
-              ],
-              "Desert": [
-                "movement/horse-soft1.mp3",
-                "movement/horse-soft2.mp3",
-                "movement/horse-soft3.mp3"
-              ],
-              "Swamp": [
-                "movement/swamp1.mp3",
-                "movement/swamp2.mp3",
-                "movement/swamp3.mp3",
-                "movement/swamp4.mp3",
-                "movement/swamp5.mp3",
-                "movement/swamp6.mp3",
-                "movement/swamp7.mp3",
-                "movement/swamp8.mp3"
-              ],
-              "FootHills": [
-                "movement/horse1.mp3",
-                "movement/horse2.mp3",
-                "movement/horse-hard.mp3",
-                "movement/horse-hard2.mp3"
-              ],
-              "Hills": [
-                "movement/horse-hill.mp3",
-                "movement/horse-hard.mp3",
-                "movement/horse-hard2.mp3"
-              ],
-              "Mountains": [
-                "movement/horse-mountain.mp3",
-                "movement/horse-mountain2.mp3",
-                "movement/horse-hard.mp3",
-                "movement/horse-hard2.mp3"
-              ],
-              "SnowyHills": [
-                "movement/snow1.mp3",
-                "movement/snow2.mp3",
-                "movement/snow3.mp3",
-                "movement/snow4.mp3"
-              ],
-              "SnowyMountains": [
-                "movement/snow1.mp3",
-                "movement/snow2.mp3",
-                "movement/snow3.mp3",
-                "movement/snow4.mp3"
-              ]
-            }
-          },
-          "attack": {
-            "default": [
-              "sword_attack.mp3",
-              "combat/sword1.mp3",
-              "combat/heavy-impact1.mp3"
-            ],
-            "byTarget": {
-              "village": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "temple": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "tower": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "forge": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "lumberMill": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "mine": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "farm": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "camp": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "barracks": [
-                "combat/melee-hit-wood.mp3",
-                "combat/wood-impact1.mp3",
-                "combat/wood-impact2.mp3"
-              ],
-              "knight": "combat/melee-impact-shield.mp3",
-              "catapult": [
-                "combat/wood-impact-heavy.mp3",
-                "combat/heavy-impact1.mp3"
-              ]
-            }
-          }
-        }
-      }
+    }
   },
   {
     "name": "assassin",
@@ -1627,20 +944,7 @@
     "score": {
       "military": 10,
       "economic": 0
-    },
-    "sfx": {
-        "action": {
-          "attack": {
-            "default": [
-              "combat/dagger1.mp3",
-              "combat/dagger2.mp3"
-            ],
-            "byTarget": {
-              "knight": "combat/melee-impact-shield.mp3"
-            }
-          }
-        }
-      }
+    }
   },
   {
     "name": "village",
@@ -1682,16 +986,7 @@
     "score": {
       "military": 2,
       "economic": 20
-    },
-    "sfx": {
-        "destroy": "combat/wood-crumble.mp3",
-        "action": {
-          "build": {
-            "default": "build.mp3",
-            "byTarget": {}
-          }
-        }
-      }
+    }
   },
   {
     "name": "temple",
@@ -1732,15 +1027,7 @@
     "score": {
       "military": 10,
       "economic": 10
-    },
-    "sfx": {
-        "action": {
-          "build": {
-            "default": "build.mp3",
-            "byTarget": {}
-          }
-        }
-      }
+    }
   },
   {
     "name": "tower",
@@ -1786,39 +1073,6 @@
       "military": 20,
       "economic": 0
     },
-    "sfx": {
-        "action": {
-          "attack": {
-            "default": "bow_attack.mp3",
-            "byTarget": {
-              "village": "combat/arrow-hit-wood.mp3",
-              "temple": "combat/arrow-hit-wood.mp3",
-              "tower": "combat/arrow-hit-wood.mp3",
-              "forge": "combat/arrow-hit-wood.mp3",
-              "lumberMill": "combat/arrow-hit-wood.mp3",
-              "mine": "combat/arrow-hit-wood.mp3",
-              "farm": "combat/arrow-hit-wood.mp3",
-              "camp": "combat/arrow-hit-wood.mp3",
-              "barracks": "combat/arrow-hit-wood.mp3",
-              "knight": "combat/arrow-impact-armor.mp3",
-              "catapult": "combat/arrow-hit-wood.mp3",
-              "barbarian": "combat/arrow-soft-impact.mp3",
-              "barbarianPrincess": "combat/arrow-soft-impact.mp3",
-              "barbarianChief": "combat/arrow-soft-impact.mp3",
-              "pikeman": "combat/arrow-soft-impact.mp3",
-              "scout": "combat/arrow-soft-impact.mp3",
-              "medic": "combat/arrow-soft-impact.mp3",
-              "swordsman": "combat/arrow-soft-impact.mp3",
-              "longbowman": "combat/arrow-soft-impact.mp3",
-              "worker": "combat/arrow-soft-impact.mp3",
-              "settler": "combat/arrow-soft-impact.mp3",
-              "bowman": "combat/arrow-soft-impact.mp3",
-              "horseman": "combat/arrow-soft-impact.mp3",
-              "assassin": "combat/arrow-soft-impact.mp3"
-            }
-          }
-        }
-      },
     "range": {
       "minCells": 2,
       "maxCells": 4
@@ -1853,10 +1107,7 @@
     "score": {
       "military": 4,
       "economic": 4
-    },
-    "sfx": {
-        "select": "build/forge-select.mp3"
-      }
+    }
   },
   {
     "name": "lumberMill",
@@ -1886,17 +1137,7 @@
     "score": {
       "military": 3,
       "economic": 5
-    },
-    "sfx": {
-        "select": [
-          "build/lumber-mill1.mp3",
-          "build/lumber-mill2.mp3"
-        ],
-        "destroy": [
-          "combat/shatter-light.mp3",
-          "combat/crumble-light.mp3"
-        ]
-      }
+    }
   },
   {
     "name": "mine",
@@ -1956,13 +1197,7 @@
     "score": {
       "military": 1,
       "economic": 4
-    },
-    "sfx": {
-        "destroy": [
-          "combat/shatter-light.mp3",
-          "combat/crumble-light.mp3"
-        ]
-      }
+    }
   },
   {
     "name": "camp",
@@ -1993,13 +1228,7 @@
     "score": {
       "military": 1,
       "economic": 3
-    },
-    "sfx": {
-        "destroy": [
-          "combat/shatter-light.mp3",
-          "combat/crumble-light.mp3"
-        ]
-      }
+    }
   },
   {
     "name": "barracks",
@@ -2041,17 +1270,6 @@
     "score": {
       "military": 6,
       "economic": 0
-    },
-    "sfx": {
-        "destroy": "combat/wood-crumble.mp3",
-        "action": {
-          "build": {
-            "default": "build.mp3",
-            "byTarget": {
-              "catapult": "build/chain-pull.mp3"
-            }
-          }
-        }
-      }
+    }
   }
 ]

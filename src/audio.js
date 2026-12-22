@@ -3,14 +3,13 @@
  *
  * No dependencies, no build step: plain Web Audio API.
  *
- * Everything is config-driven (definitions/audio.json + entity sfx):
+ * Everything is config-driven (definitions/audio.json rules):
  *  - A sound leaf is a file name, a list of variant file names (picked
  *    by shuffle-bag), or null for intentionally silent.
- *  - Game level: sfx.ui / sfx.events / sfx.diplomacy, plus
- *    sfx.defaultEntity and sfx.defaultConstruct blocks shaped like an
- *    entity sfx block. Entity sfx deep-merges over its default.
- *  - Actions resolve by family (move/attack/repair/build) with
- *    byTerrain (move) and byTarget (attack/repair/build) overrides.
+ *  - Game level: sfx.ui / sfx.events / sfx.diplomacy, plus sfx.rules:
+ *    an ordered first-match rule list for entity sounds (entity/kind,
+ *    event, action family, terrain, target). Defaults are catch-all
+ *    rules at the end of the list.
  *  - Movement sounds are gated per entity (see MovementGate): a step
  *    plays only after the previous one finished, cells are skipped
  *    rather than queued, and the final destination terrain is forced
@@ -52,9 +51,7 @@ class AudioManager {
     this.uiSounds = {};
     this.eventSounds = {};
     this.diplomacySounds = {};
-    this.defaultEntity = {};
-    this.defaultConstruct = {};
-    this.entitySounds = {};
+    this.rules = [];
     this.picker = new ShuffleBag();
     this.movementGate = new MovementGate({
       minGapMs: Number.isFinite(CONFIG.AUDIO_MOVE_MIN_GAP_MS) ? CONFIG.AUDIO_MOVE_MIN_GAP_MS : 80,
@@ -109,12 +106,10 @@ class AudioManager {
     if (sfx.ui && typeof sfx.ui === 'object') this.uiSounds = sfx.ui;
     if (sfx.events && typeof sfx.events === 'object') this.eventSounds = sfx.events;
     if (sfx.diplomacy && typeof sfx.diplomacy === 'object') this.diplomacySounds = sfx.diplomacy;
-    if (sfx.defaultEntity && typeof sfx.defaultEntity === 'object') this.defaultEntity = sfx.defaultEntity;
-    if (sfx.defaultConstruct && typeof sfx.defaultConstruct === 'object') this.defaultConstruct = sfx.defaultConstruct;
+    if (Array.isArray(sfx.rules)) this.rules = sfx.rules;
     // Entity-level overrides too: an uncached first layer (attack draw)
     // loading slower than a cached second layer (impact) could otherwise
     // reorder a sequenced pair. All referenced clips together are ~1.3 MB.
-    this.entitySounds = manifest.entities || {};
     this._preloadConfigured();
   }
 
@@ -124,9 +119,7 @@ class AudioManager {
     collectSoundFiles(this.uiSounds, files);
     collectSoundFiles(this.eventSounds, files);
     collectSoundFiles(this.diplomacySounds, files);
-    collectSoundFiles(this.defaultEntity, files);
-    collectSoundFiles(this.defaultConstruct, files);
-    collectSoundFiles(this.entitySounds, files);
+    collectSoundFiles(this.rules, files);
     this.preload([...files]);
   }
 
@@ -203,7 +196,7 @@ class AudioManager {
    * movement gate uses to know when the clip ends. Returns true when
    * the play was accepted (not gated out).
    */
-  playFile(filename, { volume = 1, onStart = null, onEnd = null, force = false, delayMs = 0, after = null, position = null } = {}) {
+  playFile(filename, { volume = 1, onStart = null, onEnd = null, force = false, delayMs = 0, after = null, position = null, ruleIndex = null } = {}) {
     if (!filename || !this._enabled()) return false;
     const now = performance.now();
     if (!force && now - (this.lastPlay.get(filename) || 0) < RETRIGGER_MS) return false;
@@ -258,7 +251,9 @@ class AudioManager {
           after ? gapMs : 0,
         );
         src.start(this.ctx.currentTime + offsetMs / 1000);
-        console.debug("[audio] playing", filename, offsetMs ? `(in ${Math.round(offsetMs)}ms)` : '');
+        console.debug("[audio] playing", filename,
+          ruleIndex !== null && ruleIndex >= 0 ? `(rule ${ruleIndex})` : '',
+          offsetMs ? `(in ${Math.round(offsetMs)}ms)` : '');
         if (onStart) onStart(buf.duration * 1000 + offsetMs);
       } catch (e) {
         console.warn('[audio] playback failed:', e);
@@ -285,10 +280,8 @@ class AudioManager {
    */
   playEntitySfx(entity, eventName, context = {}) {
     const ctx = typeof context === 'string' ? { action: context } : (context || {});
-    const ref = resolveEntitySfx(entity, eventName, ctx, {
-      defaultEntity: this.defaultEntity,
-      defaultConstruct: this.defaultConstruct,
-    });
+    const { sfx: ref, ruleIndex } = resolveEntitySfx(entity, eventName, ctx, this.rules);
+    ctx.ruleIndex = ruleIndex;
     // Select is UI feedback — always audible, never attenuated away.
     if (!ctx.position && eventName !== 'select') {
       ctx.position = cellPosition(entity?.cell, CONFIG.HEX_SIZE);
@@ -313,10 +306,7 @@ class AudioManager {
       ? CONFIG.AUDIO_MOVE_MIN_GAP_MS : 80;
     if (!this.movementGate.shouldPlay(entityId, terrainName, { now, final })) return false;
 
-    const ref = resolveEntitySfx(entity, 'action', { action: 'Move', terrain: terrainName }, {
-      defaultEntity: this.defaultEntity,
-      defaultConstruct: this.defaultConstruct,
-    });
+    const { sfx: ref, ruleIndex } = resolveEntitySfx(entity, 'action', { action: 'Move', terrain: terrainName }, this.rules);
     const filename = this.picker.pick(ref, { avoid: this.movementGate.lastFile(entityId) });
     if (!filename) return false;
 
@@ -330,6 +320,7 @@ class AudioManager {
     const played = this.playFile(filename, {
       volume: moveVolume,
       force: final,
+      ruleIndex,
       position: position || cellPosition(entity.cell, CONFIG.HEX_SIZE),
       onStart: (durationMs) => {
         this.activeMovementVoices++;

@@ -1,41 +1,18 @@
 /**
  * src/audioResolver.js — pure sound-config resolution for Empires.
  *
- * A sound leaf ("SoundRef") is a file name, a list of variant file names,
- * or null for intentionally silent. Entity sfx deep-merges over the
- * game-level defaultEntity / defaultConstruct blocks: objects merge per
- * key, leaves replace (lists are never concatenated), and null blocks
- * inheritance.
+ * Entity sounds live in definitions/audio.json as an ordered list of
+ * rules; the first rule matching (entity/kind, event, action,
+ * terrain, target) wins, and defaults are just catch-all rules at
+ * the end of the list. A rule's sfx leaf ("SoundRef") is a file name,
+ * a list of variant file names, or null for intentionally silent
+ * (null matches and stops — it does not fall through).
  */
 
 function isPlainObject(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-export function mergeSfx(defaults, overrides) {
-  if (!isPlainObject(defaults)) return isPlainObject(overrides) ? { ...overrides } : overrides;
-  if (!isPlainObject(overrides)) return { ...defaults };
-  const merged = { ...defaults };
-  for (const [key, value] of Object.entries(overrides)) {
-    // A byTerrain/byTarget override containing '*' means "this sound for
-    // every terrain/target" (e.g. the catapult's movement), so it
-    // replaces the inherited map instead of merging into it. Merging
-    // would keep the default's exact-terrain entries, and exact keys
-    // outrank '*' at resolve time — the catapult then played the
-    // default grass/swamp steps on those terrains despite its own
-    // definition naming catapult.mp3 for '*'.
-    if ((key === 'byTerrain' || key === 'byTarget')
-      && isPlainObject(value)
-      && Object.prototype.hasOwnProperty.call(value, '*')) {
-      merged[key] = { ...value };
-      continue;
-    }
-    merged[key] = isPlainObject(value) && isPlainObject(defaults[key])
-      ? mergeSfx(defaults[key], value)
-      : value;
-  }
-  return merged;
-}
 
 /**
  * Milliseconds from `readyMs` until a sound requested at `requestedMs`
@@ -77,57 +54,45 @@ export function normalizeAction(actionName, context = {}) {
   return { family, targetName };
 }
 
-function resolveActionSound(actionConfig, context = {}) {
-  if (isSoundRef(actionConfig)) return actionConfig;
-  if (!isPlainObject(actionConfig)) return null;
-
-  const { family, targetName } = normalizeAction(context.action, context);
-  const entry = family ? actionConfig[family] : undefined;
-  if (isSoundRef(entry)) return entry;
-  if (isPlainObject(entry)) {
-    const terrain = context.terrain || context.terrainName || context.cell?.terrain?.name;
-    if (isPlainObject(entry.byTerrain)) {
-      if (terrain && Object.prototype.hasOwnProperty.call(entry.byTerrain, terrain)) {
-        return entry.byTerrain[terrain];
-      }
-      if (Object.prototype.hasOwnProperty.call(entry.byTerrain, '*')) {
-        return entry.byTerrain['*'];
-      }
-    }
-    if (isPlainObject(entry.byTarget)) {
-      if (targetName && Object.prototype.hasOwnProperty.call(entry.byTarget, targetName)) {
-        return entry.byTarget[targetName];
-      }
-      if (Object.prototype.hasOwnProperty.call(entry.byTarget, '*')) {
-        return entry.byTarget['*'];
-      }
-    }
-    if (Object.prototype.hasOwnProperty.call(entry, 'default')) return entry.default;
+/**
+ * First-match rule lookup. Query: { entityName, kind, event, action
+ * (family), terrain, targetName }. A rule field that is omitted
+ * matches anything; entity/terrain/target are name lists. Returns
+ * { sfx, ruleIndex } — ruleIndex -1 when nothing matched (silence).
+ */
+export function matchRule(rules, query) {
+  if (!Array.isArray(rules)) return { sfx: null, ruleIndex: -1 };
+  for (let i = 0; i < rules.length; i++) {
+    const rule = rules[i];
+    if (!rule || typeof rule !== 'object') continue;
+    if (rule.entity && !rule.entity.includes(query.entityName)) continue;
+    if (rule.kind && rule.kind !== query.kind) continue;
+    if (rule.event && rule.event !== query.event) continue;
+    if (rule.action && rule.action !== query.action) continue;
+    if (rule.terrain && !rule.terrain.includes(query.terrain)) continue;
+    if (rule.target && !rule.target.includes(query.targetName)) continue;
+    return { sfx: isSoundRef(rule.sfx) ? rule.sfx : null, ruleIndex: i };
   }
-  if (Object.prototype.hasOwnProperty.call(actionConfig, 'default')) {
-    return actionConfig.default;
-  }
-  return null;
-}
-
-/** Resolve one event on an already-merged entity sfx block. */
-export function resolveSfx(sfx, eventName, context = {}) {
-  if (!isPlainObject(sfx)) return null;
-  if (eventName === 'action') return resolveActionSound(sfx.action, context);
-  const ref = sfx[eventName];
-  return isSoundRef(ref) ? ref : null;
+  return { sfx: null, ruleIndex: -1 };
 }
 
 /**
- * Resolve an entity event against entity overrides + game defaults.
- * Constructs (no movement) use defaultConstruct, units defaultEntity.
+ * Resolve an entity event against the rule list. Constructs (no
+ * movement) match kind 'construct', units kind 'unit'.
+ * context: { action, target/targetName, terrain }.
  */
-export function resolveEntitySfx(entity, eventName, context = {}, defaults = {}) {
+export function resolveEntitySfx(entity, eventName, context = {}, rules = []) {
   const data = entity?.data || entity || {};
   const isConstruct = entity?.isConstruct ?? !data.movement;
-  const base = isConstruct ? defaults.defaultConstruct : defaults.defaultEntity;
-  const merged = mergeSfx(base || {}, data.sfx || {});
-  return resolveSfx(merged, eventName, context);
+  const { family, targetName } = normalizeAction(context.action, context);
+  return matchRule(rules, {
+    entityName: entity?.name || data.name,
+    kind: isConstruct ? 'construct' : 'unit',
+    event: eventName,
+    action: family || null,
+    terrain: context.terrain || context.terrainName || context.cell?.terrain?.name || null,
+    targetName,
+  });
 }
 
 /** Collect every file name referenced anywhere in a config tree. */

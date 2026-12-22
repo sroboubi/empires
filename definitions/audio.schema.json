@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "AudioDefinition",
   "type": "object",
-  "description": "Audio configuration: base path, UI/event/diplomacy sounds, and default entity/construct sound blocks. Every leaf is a file name, a variant list, or null.",
+  "description": "Audio configuration: base path, UI/event/diplomacy sounds, and the ordered first-match rule list for entity sounds. Every sfx leaf is a file name, a variant list, or null.",
   "additionalProperties": false,
   "properties": {
     "sfx": {
@@ -86,11 +86,12 @@
             }
           }
         },
-        "defaultEntity": {
-          "$ref": "#/$defs/entitySfx"
-        },
-        "defaultConstruct": {
-          "$ref": "#/$defs/entitySfx"
+        "rules": {
+          "type": "array",
+          "description": "Ordered entity-sound rules; first match wins, defaults are catch-all rules at the end.",
+          "items": {
+            "$ref": "#/$defs/rule"
+          }
         }
       }
     }
@@ -116,75 +117,67 @@
         }
       ]
     },
-    "actionSound": {
-      "description": "One action family's sounds: a leaf, or default plus byTerrain (move) / byTarget (attack, repair, build) overrides. '*' matches any terrain/target.",
-      "anyOf": [
-        {
-          "$ref": "#/$defs/soundRef"
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "default": {
-              "$ref": "#/$defs/soundRef"
-            },
-            "byTerrain": {
-              "type": "object",
-              "additionalProperties": {
-                "$ref": "#/$defs/soundRef"
-              }
-            },
-            "byTarget": {
-              "type": "object",
-              "additionalProperties": {
-                "$ref": "#/$defs/soundRef"
-              }
-            }
-          }
-        }
-      ]
-    },
-    "entitySfx": {
-      "description": "Entity sound block. Deep-merges over defaultEntity (units) or defaultConstruct (constructs): objects merge per key, leaves replace, null blocks inheritance.",
+    "rule": {
+      "description": "One entity-sound rule. Omitted fields match anything. entity/terrain/target names are cross-checked against entities.json/terrains.json by test.",
       "type": "object",
       "additionalProperties": false,
+      "required": [
+        "sfx"
+      ],
       "properties": {
-        "select": {
-          "$ref": "#/$defs/soundRef"
+        "entity": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "description": "Actor entity names"
         },
-        "damage": {
-          "$ref": "#/$defs/soundRef"
+        "kind": {
+          "enum": [
+            "unit",
+            "construct"
+          ]
         },
-        "destroy": {
-          "$ref": "#/$defs/soundRef"
+        "event": {
+          "enum": [
+            "select",
+            "damage",
+            "destroy",
+            "action"
+          ]
         },
         "action": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "default": {
-              "$ref": "#/$defs/soundRef"
-            },
-            "move": {
-              "$ref": "#/$defs/actionSound"
-            },
-            "attack": {
-              "$ref": "#/$defs/actionSound"
-            },
-            "repair": {
-              "$ref": "#/$defs/actionSound"
-            },
-            "build": {
-              "$ref": "#/$defs/actionSound"
-            },
-            "faceDirection": {
-              "$ref": "#/$defs/actionSound"
-            },
-            "selfDestruct": {
-              "$ref": "#/$defs/actionSound"
-            }
-          }
+          "enum": [
+            "move",
+            "attack",
+            "repair",
+            "build",
+            "faceDirection",
+            "selfDestruct"
+          ]
+        },
+        "terrain": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "description": "Destination terrain names (move)"
+        },
+        "target": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "description": "Target entity names (attack/repair/build)"
+        },
+        "sfx": {
+          "$ref": "#/$defs/soundRef"
         }
       }
     }

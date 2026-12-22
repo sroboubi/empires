@@ -1,15 +1,11 @@
 /**
- * Node-based unit tests for src/audioResolver.js — sound-config
- * resolution, shuffle-bag variant picking, and the movement gate.
- * Run from the repo root with:
- *   node --import=./tests/headless/preload.mjs --input-type=module -e "import('./tests/audioResolver.test.js')"
- * (Plain `node tests/audioResolver.test.js` also works: the resolver
- * has no browser or CDN imports.)
+ * Node-based unit tests for src/audioResolver.js — first-match rule
+ * resolution, shuffle-bag variant picking, movement gate, spatial mix.
+ * Run from the repo root with: node tests/audioResolver.test.js
  */
 import { readFileSync } from 'node:fs';
 import {
-  mergeSfx,
-  resolveSfx,
+  matchRule,
   resolveEntitySfx,
   collectSoundFiles,
   ShuffleBag,
@@ -22,8 +18,8 @@ import {
 
 let passed = 0, failed = 0;
 function test(name, fn) {
-  try { fn(); passed++; console.log(`  ✓ ${name}`); }
-  catch (e) { failed++; console.log(`  ✗ ${name}: ${e.message}`); }
+  try { fn(); passed++; console.log(`  \u2713 ${name}`); }
+  catch (e) { failed++; console.log(`  \u2717 ${name}: ${e.message}`); }
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 function assertEq(a, b, msg) {
@@ -32,77 +28,39 @@ function assertEq(a, b, msg) {
   }
 }
 
-const defaults = {
-  defaultEntity: {
-    select: 'select_unit.mp3',
-    damage: ['damage_unit.mp3'],
-    destroy: ['combat/fatal1.mp3', 'combat/fatal2.mp3'],
-    action: {
-      default: null,
-      move: { default: 'move.mp3', byTerrain: { Grasslands: ['grass1.mp3'], Swamp: ['swamp1.mp3'] } },
-      attack: { default: 'sword.mp3', byTarget: {} },
-      repair: { default: null, byTarget: {} },
-      build: { default: 'build.mp3', byTarget: {} },
-    },
-  },
-  defaultConstruct: {
-    select: 'select_unit.mp3',
-    destroy: ['combat/building-crumble.mp3'],
-    action: { default: null, build: { default: 'build.mp3', byTarget: {} } },
-  },
-};
+const rules = [
+  { entity: ['swordsman', 'pikeman'], event: 'action', action: 'attack', target: ['knight'], sfx: 'shield.mp3' },
+  { entity: ['swordsman'], event: 'action', action: 'attack', sfx: ['sword.mp3'] },
+  { entity: ['medic'], event: 'action', action: 'repair', sfx: null },
+  { kind: 'unit', event: 'action', action: 'move', terrain: ['Swamp'], sfx: ['swamp.mp3'] },
+  { kind: 'unit', event: 'select', sfx: 'select_unit.mp3' },
+  { kind: 'construct', event: 'destroy', sfx: ['crumble.mp3'] },
+  { event: 'action', sfx: null },
+];
+const unit = (name) => ({ name, data: { name, movement: {} } });
+const construct = (name) => ({ name, data: { name } });
 
-test('mergeSfx deep-merges objects, replaces leaves, null blocks inheritance', () => {
-  const merged = mergeSfx(
-    { select: 'a.mp3', action: { move: { default: 'm.mp3', byTerrain: { Swamp: ['s.mp3'] } } } },
-    { select: null, action: { move: { default: 'horse.mp3' } } },
-  );
-  assertEq(merged.select, null, 'null replaces');
-  assertEq(merged.action.move.default, 'horse.mp3', 'leaf replaced');
-  assertEq(merged.action.move.byTerrain.Swamp, ['s.mp3'], 'terrain map inherited');
+test('first matching rule wins; entity/target lists group', () => {
+  const r = resolveEntitySfx(unit('pikeman'), 'action', { action: 'Attack', targetName: 'knight' }, rules);
+  assertEq(r, { sfx: 'shield.mp3', ruleIndex: 0 }, 'grouped rule');
+  const r2 = resolveEntitySfx(unit('swordsman'), 'action', { action: 'Attack', targetName: 'scout' }, rules);
+  assertEq(r2, { sfx: ['sword.mp3'], ruleIndex: 1 }, 'entity default after target rule');
 });
 
-test('entity with no sfx resolves through defaultEntity (pikeman case)', () => {
-  const pikeman = { name: 'pikeman', data: { name: 'pikeman', movement: {} } };
-  assertEq(resolveEntitySfx(pikeman, 'select', {}, defaults), 'select_unit.mp3', 'select');
-  assertEq(
-    resolveEntitySfx(pikeman, 'action', { action: 'Move', terrain: 'Swamp' }, defaults),
-    ['swamp1.mp3'], 'swamp steps');
+test('null sfx matches and stops (intentional silence)', () => {
+  const r = resolveEntitySfx(unit('medic'), 'action', { action: 'Repair', targetName: 'scout' }, rules);
+  assertEq(r, { sfx: null, ruleIndex: 2 }, 'medic heal silent');
 });
 
-test('construct uses defaultConstruct, light-building destroy override wins', () => {
-  const farm = {
-    name: 'farm', isConstruct: true,
-    data: { name: 'farm', sfx: { destroy: ['combat/shatter-light.mp3'] } },
-  };
-  assertEq(resolveEntitySfx(farm, 'destroy', {}, defaults), ['combat/shatter-light.mp3'], 'override');
-  const mine = { name: 'mine', isConstruct: true, data: { name: 'mine' } };
-  assertEq(resolveEntitySfx(mine, 'destroy', {}, defaults), ['combat/building-crumble.mp3'], 'default');
-});
-
-test('byTarget resolves attack/repair/build; build family from display name', () => {
-  const sfx = {
-    action: {
-      attack: { default: 'sword.mp3', byTarget: { knight: 'shield.mp3' } },
-      build: { default: 'build.mp3', byTarget: { forge: ['anvil1.mp3'] } },
-    },
-  };
-  assertEq(resolveSfx(sfx, 'action', { action: 'Attack', target: { name: 'knight' } }), 'shield.mp3', 'vs knight');
-  assertEq(resolveSfx(sfx, 'action', { action: 'Attack', target: { name: 'scout' } }), 'sword.mp3', 'default');
-  assertEq(
-    resolveSfx(sfx, 'action', { action: 'Build Forge', targetName: 'forge' }),
-    ['anvil1.mp3'], 'build forge');
-});
-
-test('byTerrain wildcard covers every terrain (catapult)', () => {
-  const sfx = { action: { move: { default: 'move.mp3', byTerrain: { '*': 'catapult.mp3' } } } };
-  assertEq(resolveSfx(sfx, 'action', { action: 'Move', terrain: 'Swamp' }), 'catapult.mp3', 'swamp');
-  assertEq(resolveSfx(sfx, 'action', { action: 'Move', terrain: 'Mountains' }), 'catapult.mp3', 'mountains');
-});
-
-test('unspecified action is silent, legacy string action leaf still works', () => {
-  assertEq(resolveSfx(defaults.defaultEntity, 'action', { action: 'Face Direction' }), null, 'face silent');
-  assertEq(resolveSfx({ action: { move: 'move.mp3' } }, 'action', { action: 'Move' }), 'move.mp3', 'legacy');
+test('kind defaults: unit select/move terrain, construct destroy', () => {
+  assertEq(resolveEntitySfx(unit('scout'), 'select', {}, rules).sfx, 'select_unit.mp3', 'select');
+  assertEq(resolveEntitySfx(unit('scout'), 'action', { action: 'Move', terrain: 'Swamp' }, rules).sfx,
+    ['swamp.mp3'], 'swamp steps');
+  assertEq(resolveEntitySfx(construct('farm'), 'destroy', {}, rules).sfx, ['crumble.mp3'], 'crumble');
+  assertEq(resolveEntitySfx(unit('scout'), 'action', { action: 'Face Direction' }, rules),
+    { sfx: null, ruleIndex: 6 }, 'catch-all silent');
+  assertEq(matchRule(rules, { entityName: 'x', kind: 'unit', event: 'damage' }),
+    { sfx: null, ruleIndex: -1 }, 'no match is silence');
 });
 
 test('collectSoundFiles finds referenced audio only', () => {
@@ -135,80 +93,49 @@ test('MovementGate skips cells while previous step rings, forces final terrain',
   assert(gate.shouldPlay('u2', 'Grasslands', { now: 200 }), 'gate is per entity');
 });
 
-test('byTerrain/byTarget keys match terrains.json/entities.json (typo check)', () => {
-  // The schemas deliberately do not enum these keys: the canonical lists
-  // live in terrains.json/entities.json, so adding a terrain or entity
-  // must not require a schema edit. This cross-check catches misspellings.
+test('real rules: names cross-check, no shadowed rules, catapult/knight movement', () => {
+  // Rule name lists are deliberately not schema enums: canonical lists
+  // live in terrains.json/entities.json. This catches misspellings,
+  // and the exhaustive enumeration flags rules shadowed by earlier ones.
   const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
-  const terrains = new Set(load('../definitions/terrains.json').map((t) => t.name));
-  const entities = new Set(load('../definitions/entities.json').map((e) => e.name));
-  const bad = [];
-  const walk = (node, where) => {
-    if (!node || typeof node !== 'object') return;
-    for (const [key, value] of Object.entries(node)) {
-      if ((key === 'byTerrain' || key === 'byTarget') && value && typeof value === 'object') {
-        const known = key === 'byTerrain' ? terrains : entities;
-        for (const name of Object.keys(value)) {
-          if (name !== '*' && !known.has(name)) bad.push(`${where}.${key}.${name}`);
-        }
-      }
-      walk(value, `${where}.${key}`);
-    }
-  };
-  walk(load('../definitions/audio.json'), 'audio.json');
-  walk(load('../definitions/entities.json'), 'entities.json');
-  assertEq(bad, [], 'unknown byTerrain/byTarget keys');
-});
-
-test('wildcard byTerrain override replaces inherited terrain map (catapult regression)', () => {
-  // The catapult defines move byTerrain {'*': catapult.mp3} over a
-  // defaultEntity with exact Grasslands/Swamp steps. Exact keys outrank
-  // '*', so merging the maps played the default steps on those terrains.
-  const catapult = {
-    name: 'catapult',
-    data: {
-      name: 'catapult', movement: {},
-      sfx: { action: { move: { default: 'movement/catapult.mp3', byTerrain: { '*': 'movement/catapult.mp3' } } } },
-    },
-  };
-  for (const terrain of ['Grasslands', 'Swamp', 'Mountains', 'Desert']) {
-    assertEq(
-      resolveEntitySfx(catapult, 'action', { action: 'Move', terrain }, defaults),
-      'movement/catapult.mp3', `catapult on ${terrain}`);
-  }
-  // Same rule for byTarget, and a specific override without '*' still
-  // merges over the inherited map.
-  const merged = mergeSfx(
-    { action: { attack: { byTarget: { knight: 'a.mp3', scout: 'b.mp3' } } } },
-    { action: { attack: { byTarget: { '*': 'all.mp3' } } } },
-  );
-  assertEq(merged.action.attack.byTarget, { '*': 'all.mp3' }, 'wildcard byTarget replaces');
-  const knight = {
-    name: 'knight',
-    data: { name: 'knight', movement: {}, sfx: { action: { move: { byTerrain: { Grasslands: ['horse.mp3'] } } } } },
-  };
-  assertEq(resolveEntitySfx(knight, 'action', { action: 'Move', terrain: 'Grasslands' }, defaults),
-    ['horse.mp3'], 'specific override wins');
-  assertEq(resolveEntitySfx(knight, 'action', { action: 'Move', terrain: 'Swamp' }, defaults),
-    ['swamp1.mp3'], 'inherited terrain still applies');
-});
-
-test('real definitions: catapult movement is catapult.mp3 on every terrain', () => {
-  const load = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
-  const audio = load('../definitions/audio.json');
+  const realRules = load('../definitions/audio.json').sfx.rules;
   const entities = load('../definitions/entities.json');
   const terrains = load('../definitions/terrains.json');
-  const catapultData = entities.find((e) => e.name === 'catapult');
-  const catapult = { name: 'catapult', data: catapultData };
-  const realDefaults = {
-    defaultEntity: audio.sfx.defaultEntity,
-    defaultConstruct: audio.sfx.defaultConstruct,
-  };
-  for (const terrain of terrains) {
-    assertEq(
-      resolveEntitySfx(catapult, 'action', { action: 'Move', terrain: terrain.name }, realDefaults),
-      'movement/catapult.mp3', `catapult on ${terrain.name}`);
+  const entityNames = new Set(entities.map((e) => e.name));
+  const terrainNames = new Set(terrains.map((t) => t.name));
+  const bad = [];
+  realRules.forEach((rule, i) => {
+    for (const n of rule.entity || []) if (!entityNames.has(n)) bad.push(`rule ${i} entity ${n}`);
+    for (const n of rule.target || []) if (!entityNames.has(n)) bad.push(`rule ${i} target ${n}`);
+    for (const n of rule.terrain || []) if (!terrainNames.has(n)) bad.push(`rule ${i} terrain ${n}`);
+  });
+  assertEq(bad, [], 'unknown names in rules');
+
+  const used = new Set();
+  for (const e of entities) {
+    const ent = { name: e.name, data: e };
+    for (const ev of ['select', 'damage', 'destroy']) used.add(resolveEntitySfx(ent, ev, {}, realRules).ruleIndex);
+    for (const t of terrains) used.add(resolveEntitySfx(ent, 'action', { action: 'Move', terrain: t.name }, realRules).ruleIndex);
+    for (const act of ['Attack', 'Repair', 'Build Village']) {
+      for (const tg of entities) {
+        used.add(resolveEntitySfx(ent, 'action', { action: act, targetName: tg.name }, realRules).ruleIndex);
+      }
+    }
+    used.add(resolveEntitySfx(ent, 'action', { action: 'Face Direction' }, realRules).ruleIndex);
   }
+  const unused = realRules.map((_, i) => i).filter((i) => !used.has(i));
+  // One known fallback: bow attack default, currently covered by the
+  // by-target rules for every existing entity; it guards future ones.
+  assert(unused.length <= 1, `shadowed rules: ${unused.join(', ')}`);
+
+  const byName = Object.fromEntries(entities.map((e) => [e.name, { name: e.name, data: e }]));
+  for (const t of terrains) {
+    assertEq(resolveEntitySfx(byName.catapult, 'action', { action: 'Move', terrain: t.name }, realRules).sfx,
+      'movement/catapult.mp3', `catapult on ${t.name}`);
+  }
+  // Knight is unmounted: foot steps, not horse.
+  const knightGrass = resolveEntitySfx(byName.knight, 'action', { action: 'Move', terrain: 'Grasslands' }, realRules).sfx;
+  assert(JSON.stringify(knightGrass).includes('grass-step'), `knight grass: ${knightGrass}`);
 });
 
 test('scheduledStartOffsetMs anchors sequencing delay at request time', () => {
