@@ -215,7 +215,68 @@ export class MovementGate {
     return this.state.get(entityId)?.lastFile || null;
   }
 
+  busyUntil(entityId) {
+    return this.state.get(entityId)?.busyUntil || 0;
+  }
+
   clear(entityId) {
     this.state.delete(entityId);
   }
+}
+
+/**
+ * Listener point for spatial audio: lerp between the camera position
+ * and the ground point it looks at (controls target). Close to the
+ * ground the camera position dominates (a low camera projecting to
+ * the horizon should not make nearby sounds distant); high up, the
+ * ground target dominates (units below a high camera should not
+ * out-shout the ones actually being looked at).
+ * t = dist / (dist + 25): ~0.29 at 10 units, 0.55 at 30, 0.71 at 60.
+ */
+export function listenerPoint(camera, target) {
+  if (!camera || !target) return null;
+  const dx = camera.x - target.x;
+  const dy = (camera.y || 0) - (target.y || 0);
+  const dz = camera.z - target.z;
+  const dist = Math.hypot(dx, dy, dz);
+  const t = dist / (dist + 25);
+  return {
+    x: camera.x + (target.x - camera.x) * t,
+    z: camera.z + (target.z - camera.z) * t,
+    cameraDistance: dist,
+  };
+}
+
+/**
+ * Distance attenuation + left/right pan for a sound at `source`
+ * relative to `listener`, with `right` the camera's right vector in
+ * the ground plane. Reference distances scale with camera distance so
+ * zooming out does not mute the whole map: at the listener gain is 1,
+ * at refDistance it is 0.5, floored at minGain so visible edge sounds
+ * stay audible. Pan is clamped to +-0.8 (never fully one ear).
+ */
+export function spatialMix(source, listener, right) {
+  if (!source || !listener) return { gain: 1, pan: 0 };
+  const dx = source.x - listener.x;
+  const dz = source.z - listener.z;
+  const dist = Math.hypot(dx, dz);
+  const camDist = listener.cameraDistance || 30;
+  const refDistance = Math.max(12, camDist * 0.45);
+  const gain = Math.max(0.15, refDistance / (refDistance + dist));
+  let pan = 0;
+  if (right && (right.x || right.z)) {
+    const len = Math.hypot(right.x, right.z) || 1;
+    const panRange = Math.max(15, camDist * 0.6);
+    pan = Math.max(-0.8, Math.min(0.8, ((dx * right.x + dz * right.z) / len) / panRange));
+  }
+  return { gain, pan };
+}
+
+/** Axial hex coords -> ground-plane position (mirrors HexGrid.axialToPixel). */
+export function cellPosition(cell, hexSize = 1) {
+  if (!cell || !Number.isFinite(cell.q) || !Number.isFinite(cell.r)) return null;
+  return {
+    x: hexSize * (Math.sqrt(3) * cell.q + (Math.sqrt(3) / 2) * cell.r),
+    z: hexSize * (1.5 * cell.r),
+  };
 }

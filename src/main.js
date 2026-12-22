@@ -3584,10 +3584,10 @@ function showContextMenu(x, y, entity, actions, targetCell, targetEntity) {
 
         if (success) {
           // Move sounds play per animation leg in the renderer, and
-          // Attack plays its sound inside the action (sequenced before
-          // the impact layer); every other action plays the actor's
-          // sound here, with its target.
-          if (action.name !== 'Move' && action.name !== 'Attack') {
+          // Attack/Build play their sounds inside the action (so the
+          // impact/treasure layer can sequence after them); every
+          // other action plays the actor's sound here, with its target.
+          if (action.name !== 'Move' && action.name !== 'Attack' && !action.name.startsWith('Build ')) {
             audio.playEntitySfx(selectedEntity, 'action', {
               action: action.name,
               target: targetEntity,

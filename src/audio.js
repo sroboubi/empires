@@ -31,6 +31,9 @@ import {
   resolveEntitySfx,
   scheduledStartOffsetMs,
   soundVariants,
+  listenerPoint,
+  spatialMix,
+  cellPosition,
 } from './audioResolver.js';
 
 const MAX_VOICES = 10;          // hard cap on overlapping sounds (AI turns get busy)
@@ -59,6 +62,30 @@ class AudioManager {
     this._muted = false;
     this._unlocked = false;
     this._initDone = false;
+    this._spatialProvider = null; // () -> { camera, target, right } | null
+    this._pendingAfterMove = new Map(); // entityId -> [{ name, position }]
+  }
+
+  /**
+   * Renderer registers how to find the camera: () => ({ camera, target,
+   * right }) with ground-plane vectors. Used for distance attenuation
+   * and left/right pan of positioned sounds.
+   */
+  setSpatialProvider(provider) {
+    this._spatialProvider = provider;
+  }
+
+  _spatialFor(position) {
+    if (!position || CONFIG.AUDIO_SPATIAL_ENABLED === false || !this._spatialProvider) {
+      return { gain: 1, pan: 0 };
+    }
+    try {
+      const view = this._spatialProvider();
+      if (!view) return { gain: 1, pan: 0 };
+      return spatialMix(position, listenerPoint(view.camera, view.target), view.right);
+    } catch {
+      return { gain: 1, pan: 0 };
+    }
   }
 
   /** Idempotent. Safe to call at startup; actual unlock happens on first gesture. */
@@ -176,7 +203,7 @@ class AudioManager {
    * movement gate uses to know when the clip ends. Returns true when
    * the play was accepted (not gated out).
    */
-  playFile(filename, { volume = 1, onStart = null, onEnd = null, force = false, delayMs = 0 } = {}) {
+  playFile(filename, { volume = 1, onStart = null, onEnd = null, force = false, delayMs = 0, after = null, position = null } = {}) {
     if (!filename || !this._enabled()) return false;
     const now = performance.now();
     if (!force && now - (this.lastPlay.get(filename) || 0) < RETRIGGER_MS) return false;
@@ -184,35 +211,56 @@ class AudioManager {
     this.lastPlay.set(filename, now);
     this._ensureContext();
     if (!this.ctx || this.ctx.state !== 'running') return false;
-    this._loadBuffer(filename).then((buf) => {
-      if (!buf || !this._enabled() || this.ctx.state !== 'running') return;
-      if (this.activeVoices >= MAX_VOICES) return;
+    // Handle whose `ended` resolves when this sound finishes (or fails
+    // to play), so a paired sound can sequence after it via `after`
+    // instead of overlapping on a fixed delay.
+    let resolveEnded;
+    const ended = new Promise((resolve) => { resolveEnded = resolve; });
+    const finish = () => { if (onEnd) onEnd(); resolveEnded(); };
+    const gapMs = Number.isFinite(CONFIG.AUDIO_SEQUENCE_GAP_MS)
+      ? Math.max(0, CONFIG.AUDIO_SEQUENCE_GAP_MS) : 40;
+    Promise.all([this._loadBuffer(filename), after || Promise.resolve()]).then(([buf]) => {
+      if (!buf || !this._enabled() || this.ctx.state !== 'running') { resolveEnded(); return; }
+      if (this.activeVoices >= MAX_VOICES) { resolveEnded(); return; }
       try {
         const src = this.ctx.createBufferSource();
         src.buffer = buf;
         const gain = this.ctx.createGain();
         // Volume may exceed 1 for quiet layers (movement steps use
         // AUDIO_MOVE_VOLUME); cap at 3 so a config typo cannot blast.
-        gain.gain.value = Math.min(3, Math.max(0, volume));
+        const spatial = this._spatialFor(position);
+        gain.gain.value = Math.min(3, Math.max(0, volume * spatial.gain));
         src.connect(gain);
-        gain.connect(this.master);
+        if (spatial.pan && this.ctx.createStereoPanner) {
+          const panner = this.ctx.createStereoPanner();
+          panner.pan.value = spatial.pan;
+          gain.connect(panner);
+          panner.connect(this.master);
+        } else {
+          gain.connect(this.master);
+        }
         this.activeVoices++;
         src.onended = () => {
           this.activeVoices = Math.max(0, this.activeVoices - 1);
-          if (onEnd) onEnd();
+          finish();
         };
         // Sequencing delay is anchored at the request time (`now`), so
         // paired layers keep their order and separation even when one
-        // buffer was already cached and the other had to load.
-        const offsetMs = scheduledStartOffsetMs(now, delayMs, performance.now());
+        // buffer was already cached and the other had to load. With
+        // `after`, the previous sound's end dominates; add a small gap.
+        const offsetMs = Math.max(
+          scheduledStartOffsetMs(now, delayMs, performance.now()),
+          after ? gapMs : 0,
+        );
         src.start(this.ctx.currentTime + offsetMs / 1000);
         console.debug("[audio] playing", filename, offsetMs ? `(in ${Math.round(offsetMs)}ms)` : '');
-        if (onStart) onStart(buf.duration * 1000);
+        if (onStart) onStart(buf.duration * 1000 + offsetMs);
       } catch (e) {
         console.warn('[audio] playback failed:', e);
+        resolveEnded();
       }
     });
-    return true;
+    return { filename, ended };
   }
 
   /** Play a sound leaf (file name or variant list), picking a variant. */
@@ -236,6 +284,7 @@ class AudioManager {
       defaultEntity: this.defaultEntity,
       defaultConstruct: this.defaultConstruct,
     });
+    if (!ctx.position) ctx.position = cellPosition(entity?.cell, CONFIG.HEX_SIZE);
     return this.playSoundRef(ref, ctx);
   }
 
@@ -244,7 +293,7 @@ class AudioManager {
    * Gated per entity; `final` forces the destination terrain sound when
    * it differs from the last one played. Returns true when played.
    */
-  playMovement(entity, terrainName, { final = false, visible = true } = {}) {
+  playMovement(entity, terrainName, { final = false, visible = true, position = null } = {}) {
     if (!entity || !visible || !this._enabled()) return false;
     const maxMovement = Number.isFinite(CONFIG.AUDIO_MOVE_MAX_VOICES)
       ? CONFIG.AUDIO_MOVE_MAX_VOICES : 4;
@@ -269,10 +318,11 @@ class AudioManager {
       durationMs: cached ? cached.duration * 1000 : 400,
     });
     const moveVolume = Number.isFinite(CONFIG.AUDIO_MOVE_VOLUME)
-      ? CONFIG.AUDIO_MOVE_VOLUME : 1.8;
+      ? CONFIG.AUDIO_MOVE_VOLUME : 1.5;
     const played = this.playFile(filename, {
       volume: moveVolume,
       force: final,
+      position: position || cellPosition(entity.cell, CONFIG.HEX_SIZE),
       onStart: (durationMs) => {
         this.activeMovementVoices++;
         this.movementGate.record(entityId, terrainName, filename, {
@@ -286,6 +336,42 @@ class AudioManager {
     });
     if (!played) this.movementGate.clear(entityId);
     return played;
+  }
+
+  /**
+   * Play an event sound after an entity's move animation ends and its
+   * last movement step has finished ringing (treasure pickup). When
+   * the entity is not animating, plays after the gate goes idle.
+   */
+  playEventAfterMove(entity, name, { moving = false, position = null } = {}) {
+    const entityId = entity?.id || entity?.name;
+    const pos = position || cellPosition(entity?.cell, CONFIG.HEX_SIZE);
+    if (moving && entityId) {
+      const queue = this._pendingAfterMove.get(entityId) || [];
+      queue.push({ name, position: pos });
+      this._pendingAfterMove.set(entityId, queue);
+      return true;
+    }
+    return this._playEventWhenMovementIdle(entityId, name, pos);
+  }
+
+  _playEventWhenMovementIdle(entityId, name, position) {
+    const waitMs = Math.max(0, this.movementGate.busyUntil(entityId) - performance.now());
+    if (waitMs > 0) {
+      setTimeout(() => this.playEvent(name, { position }), waitMs);
+      return true;
+    }
+    return this.playEvent(name, { position });
+  }
+
+  /** Renderer calls this when a move animation ends (or is cancelled). */
+  movementEnded(entityId) {
+    const queue = this._pendingAfterMove.get(entityId);
+    if (!queue) return;
+    this._pendingAfterMove.delete(entityId);
+    for (const item of queue) {
+      this._playEventWhenMovementIdle(entityId, item.name, item.position);
+    }
   }
 
   /** Play a global UI sound from manifest sfx.ui (e.g. 'click', 'turn', 'invalid'). */

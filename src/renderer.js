@@ -156,6 +156,17 @@ export function initRenderer(canvas) {
   controls.minDistance = 1;
   controls.maxDistance = 100;
   controls.screenSpacePanning = false;
+  // Spatial audio: camera + look-at target + right vector, read live
+  // at play time so attenuation/pan follow the current view.
+  audio.setSpatialProvider(() => {
+    if (!camera || !controls) return null;
+    const e = camera.matrixWorld.elements;
+    return {
+      camera: { x: camera.position.x, y: camera.position.y, z: camera.position.z },
+      target: { x: controls.target.x, y: controls.target.y, z: controls.target.z },
+      right: { x: e[0], z: e[2] },
+    };
+  });
   controls.mouseButtons = {
     LEFT: THREE.MOUSE.PAN,
     MIDDLE: THREE.MOUSE.DOLLY,
@@ -657,8 +668,8 @@ function entityFacingRotation(entity, from, to) {
  */
 export function queueEntityMoveAnimation(entity, path, cellCosts = [], startVisible = false, endVisible = false) {
   // Headless runs have no scene; there is nothing to animate.
-  if (!scene || !entity || !entity.gameState || !Array.isArray(path) || path.length < 2) return;
-  if (!CONFIG.SHOW_ALL && !startVisible && !endVisible) return;
+  if (!scene || !entity || !entity.gameState || !Array.isArray(path) || path.length < 2) return false;
+  if (!CONFIG.SHOW_ALL && !startVisible && !endVisible) return false;
 
   const legs = [];
   for (let i = 1; i < path.length; i++) {
@@ -694,7 +705,7 @@ export function queueEntityMoveAnimation(entity, path, cellCosts = [], startVisi
       rotationY: entityFacingRotation(entity, from, to),
     });
   }
-  if (legs.length === 0) return;
+  if (legs.length === 0) return false;
 
   // If the mesh already exists, start (or extend) the animation right away.
   // Otherwise spawn it at the path start so a unit moving into view still
@@ -702,7 +713,7 @@ export function queueEntityMoveAnimation(entity, path, cellCosts = [], startVisi
   const running = entityMoveStates.get(entity.id);
   if (running) {
     running.legs.push(...legs);
-    return;
+    return true;
   }
   let meshGroup = entityMeshMap[entity.id];
   if (!meshGroup) {
@@ -710,6 +721,7 @@ export function queueEntityMoveAnimation(entity, path, cellCosts = [], startVisi
     meshGroup = spawnEntityMesh(entity, entity.gameState, first.fromX, first.fromY, first.fromZ, first.rotationY, false);
   }
   startEntityMoveAnimation(entity, meshGroup, legs, entity.gameState);
+  return true;
 }
 
 /**
@@ -760,6 +772,7 @@ export function onMoveAnimationEnd(callback) {
 }
 
 function notifyMoveAnimationEnded(entityId, finished) {
+  audio.movementEnded(entityId);
   for (const cb of moveAnimationEndCallbacks) {
     try { cb(entityId, finished); } catch (e) { console.error('[renderer] move-end callback failed:', e); }
   }
@@ -816,6 +829,7 @@ function startEntityMoveAnimation(entity, group, legs, gameState) {
             audio.playMovement(state.entity, leg.terrainName, {
               final: !!leg.finalInPath,
               visible: leg.visible !== false,
+              position: { x: leg.toX, z: leg.toZ },
             });
           }
         }

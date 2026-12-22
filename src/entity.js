@@ -472,14 +472,14 @@ export default class Entity {
   /**
    * Destroys the entity and cleans up all references.
    */
-  destroy(silent = false, { delayMs = 0 } = {}) {
+  destroy(silent = false, { delayMs = 0, after = null } = {}) {
     this.destroyed = true;
     // M7: only play the destroy sound if a human can see the cell — the
     // old code played combat/build/destroy SFX for fog-hidden actions,
     // leaking that something happened out of sight. SHOW_ALL means the
     // watcher sees everything, so sound is fine there too.
     if (!silent && (CONFIG.SHOW_ALL || this.gameState?.isVisibleToHuman(this.cell))) {
-      audio.playEntitySfx(this, 'destroy', { delayMs });
+      audio.playEntitySfx(this, 'destroy', { delayMs, after });
     }
     this.visibleCells.clear();
     if (this.owner && this.gameState) {
@@ -496,7 +496,7 @@ export default class Entity {
    * @param {Entity} [attacker] - Attacking entity reference
    * @returns {Object} { damageDealt, destroyed }
    */
-  receiveDamage(damage, attacker = null, { impactDelayMs = 0 } = {}) {
+  receiveDamage(damage, attacker = null, { soundAfter = null } = {}) {
     let rawValue = 0;
     let damageType = 'blunt';
 
@@ -547,11 +547,11 @@ export default class Entity {
     }
 
     if (wasDestroyed) {
-      this.destroy(false, { delayMs: impactDelayMs });
+      this.destroy(false, { after: soundAfter });
     } else if (effectiveDamage > 0) {
       // M7: gate on human visibility (see destroy()).
       if (CONFIG.SHOW_ALL || this.gameState?.isVisibleToHuman(this.cell)) {
-        audio.playEntitySfx(this, 'damage', { delayMs: impactDelayMs });
+        audio.playEntitySfx(this, 'damage', { after: soundAfter });
       }
     }
 
@@ -713,14 +713,17 @@ export default class Entity {
 
           // Animate the unit walking the path. The renderer spawns the mesh
           // at the path start if needed, then walks it through each cell.
+          let moveAnimating = false;
           if (this.gameState && check.path && check.path.length > 1) {
-            queueEntityMoveAnimation(this, check.path, pathCellCosts, startVisible, endVisible);
+            moveAnimating = queueEntityMoveAnimation(this, check.path, pathCellCosts, startVisible, endVisible);
           }
 
-          // Collect treasure if the destination cell holds one
+          // Collect treasure if the destination cell holds one. The
+          // sound waits for the walk to finish and the last step to
+          // ring out, instead of overlapping the movement sounds.
           const pickup = checkTreasurePickup(this);
           if (pickup && pickup.rewarded && this.owner && !this.owner.isAI) {
-            audio.playEvent('treasure');
+            audio.playEventAfterMove(this, 'treasure', { moving: moveAnimating });
             const rewards = Object.entries(pickup.granted || {}).map(([t, q]) => `+${q} ${t}`).join(', ');
             showToast(`${this.name} discovered ${pickup.treasureName} (${rewards})`, false, 5000);
           }
@@ -889,22 +892,23 @@ export default class Entity {
           this.spendActionCost(check.cost, check.ordersRequired);
           // Sequenced combat audio: the attacker's sound (bow draw,
           // sword swing) plays first, the target's damage/destroy
-          // impact layer follows after AUDIO_IMPACT_DELAY_MS. Playing
+          // impact layer sequences after it ends. Playing
           // the attack sound here — not in the UI after do() returns —
           // is what guarantees the order (receiveDamage used to fire
           // the impact synchronously, before the caller played the
           // attack sound, so impacts were heard before the draw), and
           // it covers AI/barbarian attacks as well as human ones.
           // Visibility-gated like damage/destroy (M7).
+          let attackSound = null;
           if (CONFIG.SHOW_ALL
             || this.gameState?.isVisibleToHuman(this.cell)
             || this.gameState?.isVisibleToHuman(entity.cell)) {
-            audio.playEntitySfx(this, 'action', { action: 'Attack', target: entity });
+            attackSound = audio.playEntitySfx(this, 'action', { action: 'Attack', target: entity });
           }
-          const impactDelayMs = Number.isFinite(CONFIG.AUDIO_IMPACT_DELAY_MS)
-            ? Math.max(0, CONFIG.AUDIO_IMPACT_DELAY_MS) : 400;
           const targetHealthBefore = entity.health;
-          entity.receiveDamage({ ...this.damage, value: check.rawDamage }, this, { impactDelayMs });
+          // Impact/damage/fatal sequences after the attack sound ends
+          // (its `ended` promise), never overlapping it.
+          entity.receiveDamage({ ...this.damage, value: check.rawDamage }, this, { soundAfter: attackSound?.ended || null });
           const actualDamage = targetHealthBefore - entity.health;
           this.state.battleExhaustion++;
 
@@ -1099,14 +1103,23 @@ export default class Entity {
             // L6: a treasure under the build site pays its reward instead of
             // vanishing silently. (checkTreasurePickup takes the collecting
             // unit; the build site is the cell that matters.)
+            // Build sound plays here (actor + buildable target), like
+            // Attack, so a treasure under the site can sequence after
+            // it ends and AI builds are audible too. Visibility-gated.
+            let buildSound = null;
+            if (CONFIG.SHOW_ALL
+              || this.gameState?.isVisibleToHuman(this.cell)
+              || this.gameState?.isVisibleToHuman(cell)) {
+              buildSound = audio.playEntitySfx(this, 'action', {
+                action: actionName,
+                targetName: buildable,
+                terrain: cell?.terrain?.name,
+              });
+            }
             if (cell.resource?.kind === 'treasure') {
               const pickup = checkTreasurePickup({ gameState: this.gameState, cell, owner: this.owner, name: this.name });
               if (pickup && pickup.rewarded && this.owner && !this.owner.isAI) {
-                // Delayed so the caller's Build sound lands first and
-                // the treasure reward follows it, not the reverse.
-                const delayMs = Number.isFinite(CONFIG.AUDIO_IMPACT_DELAY_MS)
-                  ? Math.max(0, CONFIG.AUDIO_IMPACT_DELAY_MS) : 400;
-                audio.playEvent('treasure', { delayMs });
+                audio.playEvent('treasure', { after: buildSound?.ended || null });
               }
             }
             // If building a construct on a resource cell, destroy the resources

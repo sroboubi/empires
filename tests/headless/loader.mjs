@@ -18,6 +18,7 @@ export const audio = {
   play: noop, stop: noop, init: noopAsync,
   playEntitySfx: noop, playUi: noop, playEvent: noop, playDiplomacy: noop,
   playMovement: noop, playSoundRef: noop, playFile: noop, setManifest: noop,
+  setSpatialProvider: noop, movementEnded: noop, playEventAfterMove: noop,
   toggleMute: noop, muted: false, sfx: {},
 };
 export default audio;

@@ -15,6 +15,9 @@ import {
   ShuffleBag,
   MovementGate,
   scheduledStartOffsetMs,
+  listenerPoint,
+  spatialMix,
+  cellPosition,
 } from '../src/audioResolver.js';
 
 let passed = 0, failed = 0;
@@ -217,12 +220,42 @@ test('scheduledStartOffsetMs anchors sequencing delay at request time', () => {
   assertEq(scheduledStartOffsetMs(1000, NaN, 1000), 0, 'non-finite delay ignored');
 });
 
-test('config defaults: movement boosted, impact layer delayed', () => {
+test('config defaults: movement boosted, sequence gap set, spatial on', () => {
   const config = readFileSync(new URL('../src/config.js', import.meta.url), 'utf8');
   const moveVolume = Number(config.match(/AUDIO_MOVE_VOLUME:\s*([0-9.]+)/)?.[1]);
-  const impactDelay = Number(config.match(/AUDIO_IMPACT_DELAY_MS:\s*([0-9.]+)/)?.[1]);
+  const gap = Number(config.match(/AUDIO_SEQUENCE_GAP_MS:\s*([0-9.]+)/)?.[1]);
   assert(moveVolume > 1, `AUDIO_MOVE_VOLUME should boost movement, got ${moveVolume}`);
-  assert(impactDelay > 0, `AUDIO_IMPACT_DELAY_MS should separate layers, got ${impactDelay}`);
+  assert(gap >= 0, `AUDIO_SEQUENCE_GAP_MS should be set, got ${gap}`);
+  assert(/AUDIO_SPATIAL_ENABLED:\s*true/.test(config), 'spatial audio on by default');
+});
+
+test('listenerPoint lerps camera->target, target wins when high', () => {
+  const low = listenerPoint({ x: 0, y: 2, z: 10 }, { x: 0, y: 0, z: 0 });
+  const high = listenerPoint({ x: 0, y: 60, z: 10 }, { x: 0, y: 0, z: 0 });
+  assert(low.z > 5, `low camera: listener nearer camera, z=${low.z}`);
+  assert(high.z < 4, `high camera: listener nearer target, z=${high.z}`);
+  assertEq(listenerPoint(null, { x: 0, z: 0 }), null, 'missing camera');
+});
+
+test('spatialMix attenuates with distance and pans left/right', () => {
+  const listener = { x: 0, z: 0, cameraDistance: 40 };
+  const right = { x: 1, z: 0 };
+  const centre = spatialMix({ x: 0, z: 0 }, listener, right);
+  assertEq(centre, { gain: 1, pan: 0 }, 'at listener');
+  const east = spatialMix({ x: 24, z: 0 }, listener, right);
+  assert(east.gain < 0.6 && east.gain >= 0.15, `east attenuated, gain=${east.gain}`);
+  assert(east.pan > 0.5, `east pans right, pan=${east.pan}`);
+  const west = spatialMix({ x: -1000, z: 0 }, listener, right);
+  assertEq(west.pan, -0.8, 'pan clamped');
+  assertEq(west.gain, 0.15, 'gain floored');
+  assertEq(spatialMix(null, listener, right), { gain: 1, pan: 0 }, 'unpositioned is centred');
+});
+
+test('cellPosition mirrors axialToPixel', () => {
+  assertEq(cellPosition({ q: 0, r: 0 }), { x: 0, z: 0 }, 'origin');
+  const p = cellPosition({ q: 1, r: 0 });
+  assert(Math.abs(p.x - Math.sqrt(3)) < 1e-9 && p.z === 0, `east cell ${JSON.stringify(p)}`);
+  assertEq(cellPosition(null), null, 'no cell');
 });
 
 console.log(`\naudioResolver: ${passed} passed, ${failed} failed`);
