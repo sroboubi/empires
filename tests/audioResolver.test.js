@@ -16,7 +16,7 @@ import {
   cellPosition,
   actorCueVisibility,
   movementCueEndpoint,
-  waitForLatestEnded,
+  waitForOutstandingEnded,
 } from '../src/audioResolver.js';
 
 let passed = 0, failed = 0;
@@ -220,37 +220,44 @@ test('fog: movement step anchored at a visible endpoint only', () => {
   assertEq(movementCueEndpoint({ showAll: true }), 'to', 'SHOW_ALL');
 });
 
-test('waitForLatestEnded: no step, delayed step, superseding step', async () => {
-  await waitForLatestEnded(() => null); // no accepted step: immediate
+test('waitForOutstandingEnded: all steps, incl. earlier still decoding', async () => {
+  await waitForOutstandingEnded(() => null); // no accepted step: immediate
+  await waitForOutstandingEnded(() => new Set()); // empty set: immediate
 
   const deferred = () => {
     let resolve;
     const promise = new Promise((r) => { resolve = r; });
     return { promise, resolve };
   };
-  // A step whose decode is delayed: the waiter must not finish
-  // before the step's ended settles (treasure-before-step regression).
-  const step = deferred();
-  let done = false;
-  const waiting = waitForLatestEnded(() => step.promise).then(() => { done = true; });
-  await Promise.resolve();
-  assert(!done, 'waiter finished before the delayed step ended');
-  step.resolve();
-  await waiting;
-  assert(done, 'waiter finished after the step ended');
+  const tick = async () => { await Promise.resolve(); await Promise.resolve(); };
 
-  // A newer step accepted while waiting extends the wait.
+  // Kestrel's case: an earlier step is still decoding when a cached
+  // final step is accepted and finishes. Waiting only on the latest
+  // handle let treasure start before the earlier step even started;
+  // the waiter must hold until the earlier step finishes too.
+  const earlier = deferred(), final = deferred();
+  const outstanding = new Set([earlier.promise, final.promise]);
+  let done = false;
+  const waiting = waitForOutstandingEnded(() => outstanding).then(() => { done = true; });
+  final.resolve();
+  await tick();
+  assert(!done, 'waiter finished while the earlier step was still decoding');
+  earlier.resolve();
+  await waiting;
+  assert(done, 'waiter finished after every outstanding step');
+
+  // A step accepted while waiting extends the wait.
   const first = deferred(), second = deferred();
-  let current = first.promise;
+  const outstanding2 = new Set([first.promise]);
   let done2 = false;
-  const waiting2 = waitForLatestEnded(() => current).then(() => { done2 = true; });
-  current = second.promise;
+  const waiting2 = waitForOutstandingEnded(() => outstanding2).then(() => { done2 = true; });
+  outstanding2.add(second.promise);
   first.resolve();
-  await Promise.resolve(); await Promise.resolve();
-  assert(!done2, 'waiter ignored the superseding step');
+  await tick();
+  assert(!done2, 'waiter ignored the step accepted while waiting');
   second.resolve();
   await waiting2;
-  assert(done2, 'waiter finished after the superseding step');
+  assert(done2, 'waiter finished after the later step');
 });
 
 await Promise.all(pending);

@@ -33,7 +33,7 @@ import {
   listenerPoint,
   spatialMix,
   cellPosition,
-  waitForLatestEnded,
+  waitForOutstandingEnded,
 } from './audioResolver.js';
 
 const MAX_VOICES = 10;          // hard cap on overlapping sounds (AI turns get busy)
@@ -62,7 +62,7 @@ class AudioManager {
     this._initDone = false;
     this._spatialProvider = null; // () -> { camera, target, right } | null
     this._pendingAfterMove = new Map(); // entityId -> [{ name, position }]
-    this._lastMovementEnded = new Map(); // entityId -> ended promise of last accepted step
+    this._movementEnded = new Map(); // entityId -> Set of outstanding accepted-step ended promises
   }
 
   /**
@@ -338,11 +338,25 @@ class AudioManager {
     if (!played) {
       this.movementGate.clear(entityId);
     } else if (played.ended) {
-      // Remember the accepted step's real end (decode + playback),
-      // so a sequenced treasure waits on it instead of the gate's
-      // estimated busyUntil - a slow first decode could otherwise
-      // let the treasure start before the step it follows.
-      this._lastMovementEnded.set(entityId, played.ended);
+      // Remember every accepted step's real end (decode + playback),
+      // so a sequenced treasure waits on all of them instead of the
+      // gate's estimated busyUntil - a slow decode could otherwise
+      // let the treasure start before a step it follows. All, not
+      // just the latest: an earlier step still decoding can start
+      // after a cached final step has already ended.
+      let outstanding = this._movementEnded.get(entityId);
+      if (!outstanding) {
+        outstanding = new Set();
+        this._movementEnded.set(entityId, outstanding);
+      }
+      outstanding.add(played.ended);
+      const forget = () => {
+        outstanding.delete(played.ended);
+        if (!outstanding.size && this._movementEnded.get(entityId) === outstanding) {
+          this._movementEnded.delete(entityId);
+        }
+      };
+      played.ended.then(forget, forget);
     }
     return played;
   }
@@ -365,15 +379,17 @@ class AudioManager {
   }
 
   _playEventWhenMovementIdle(entityId, name, position) {
-    // Wait on the accepted step's `ended` handle, not an estimated
-    // busy-until time: on a cold buffer the estimate assumed 400 ms
-    // and a delayed decode let the treasure start before the step.
-    // No accepted step (gated out / silent) resolves immediately;
-    // a newer step accepted while waiting extends the wait.
-    if (!entityId || !this._lastMovementEnded.has(entityId)) {
+    // Wait on every outstanding accepted step's `ended` handle, not
+    // an estimated busy-until time: on a cold buffer the estimate
+    // assumed 400 ms and a delayed decode let the treasure start
+    // before the step. The latest step alone is not enough either -
+    // an earlier step still decoding can start after a cached final
+    // step ends. No accepted step (gated out / silent) resolves
+    // immediately; a step accepted while waiting extends the wait.
+    if (!entityId || !this._movementEnded.has(entityId)) {
       return this.playEvent(name, { position });
     }
-    waitForLatestEnded(() => this._lastMovementEnded.get(entityId))
+    waitForOutstandingEnded(() => this._movementEnded.get(entityId))
       .then(() => this.playEvent(name, { position }));
     return true;
   }

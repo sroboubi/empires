@@ -221,19 +221,21 @@ export function movementCueEndpoint({ showAll = false, fromVisible = false, toVi
 }
 
 /**
- * Wait until the latest `ended` promise from getEnded() settles.
- * If a newer promise replaces the one being waited on (a later step
- * accepted while waiting), wait for that one too, so a sequenced
- * sound never starts over the step that superseded the first. A
- * null/absent promise (no step played) resolves immediately.
+ * Wait until every outstanding `ended` promise from getOutstanding()
+ * settles. The most recently accepted step is not necessarily the
+ * last to finish: an earlier step still decoding can start after a
+ * cached final step has ended, so waiting only on the latest handle
+ * let a sequenced sound (treasure) play before that earlier step.
+ * Steps accepted while waiting extend the wait. An empty/absent set
+ * (no step played) resolves immediately.
  */
-export async function waitForLatestEnded(getEnded) {
-  let current = getEnded();
-  while (current) {
-    await current;
-    const next = getEnded();
-    if (next === current) return;
-    current = next;
+export async function waitForOutstandingEnded(getOutstanding) {
+  const seen = new Set();
+  for (;;) {
+    const pending = [...(getOutstanding() || [])].filter((p) => p && !seen.has(p));
+    if (!pending.length) return;
+    for (const p of pending) seen.add(p);
+    await Promise.all(pending);
   }
 }
 
