@@ -190,6 +190,54 @@ export class MovementGate {
 }
 
 /**
+ * Fog boundary for an actor's action cue (attack, build, ...). The
+ * clip is chosen from the actor (and optionally the other endpoint:
+ * target identity, buildable, site terrain) and positioned at the
+ * actor, so it may play only when the actor is visible, and the
+ * other endpoint may shape the choice only when it is visible too.
+ * One visible endpoint therefore yields the actor's generic cue when
+ * the actor is the visible one, and silence (the visible target's
+ * own damage cue still plays) when only the target is.
+ */
+export function actorCueVisibility({ showAll = false, actorVisible = false, otherVisible = false } = {}) {
+  return {
+    play: !!(showAll || actorVisible),
+    includeOther: !!(showAll || otherVisible),
+  };
+}
+
+/**
+ * Fog boundary for a movement leg's step cue. The destination
+ * endpoint describes the step (its terrain, its position), so it is
+ * used when visible; when only the source is visible the step is
+ * anchored there instead (source terrain/position - what the watcher
+ * already sees), never at the hidden destination. Neither visible:
+ * no cue. Returns 'to', 'from', or null.
+ */
+export function movementCueEndpoint({ showAll = false, fromVisible = false, toVisible = false } = {}) {
+  if (showAll || toVisible) return 'to';
+  if (fromVisible) return 'from';
+  return null;
+}
+
+/**
+ * Wait until the latest `ended` promise from getEnded() settles.
+ * If a newer promise replaces the one being waited on (a later step
+ * accepted while waiting), wait for that one too, so a sequenced
+ * sound never starts over the step that superseded the first. A
+ * null/absent promise (no step played) resolves immediately.
+ */
+export async function waitForLatestEnded(getEnded) {
+  let current = getEnded();
+  while (current) {
+    await current;
+    const next = getEnded();
+    if (next === current) return;
+    current = next;
+  }
+}
+
+/**
  * Listener point for spatial audio: lerp between the camera position
  * and the ground point it looks at (controls target). Close to the
  * ground the camera position dominates (a low camera projecting to

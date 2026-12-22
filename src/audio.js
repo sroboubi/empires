@@ -33,6 +33,7 @@ import {
   listenerPoint,
   spatialMix,
   cellPosition,
+  waitForLatestEnded,
 } from './audioResolver.js';
 
 const MAX_VOICES = 10;          // hard cap on overlapping sounds (AI turns get busy)
@@ -61,6 +62,7 @@ class AudioManager {
     this._initDone = false;
     this._spatialProvider = null; // () -> { camera, target, right } | null
     this._pendingAfterMove = new Map(); // entityId -> [{ name, position }]
+    this._lastMovementEnded = new Map(); // entityId -> ended promise of last accepted step
   }
 
   /**
@@ -333,7 +335,15 @@ class AudioManager {
         this.activeMovementVoices = Math.max(0, this.activeMovementVoices - 1);
       },
     });
-    if (!played) this.movementGate.clear(entityId);
+    if (!played) {
+      this.movementGate.clear(entityId);
+    } else if (played.ended) {
+      // Remember the accepted step's real end (decode + playback),
+      // so a sequenced treasure waits on it instead of the gate's
+      // estimated busyUntil - a slow first decode could otherwise
+      // let the treasure start before the step it follows.
+      this._lastMovementEnded.set(entityId, played.ended);
+    }
     return played;
   }
 
@@ -355,12 +365,17 @@ class AudioManager {
   }
 
   _playEventWhenMovementIdle(entityId, name, position) {
-    const waitMs = Math.max(0, this.movementGate.busyUntil(entityId) - performance.now());
-    if (waitMs > 0) {
-      setTimeout(() => this.playEvent(name, { position }), waitMs);
-      return true;
+    // Wait on the accepted step's `ended` handle, not an estimated
+    // busy-until time: on a cold buffer the estimate assumed 400 ms
+    // and a delayed decode let the treasure start before the step.
+    // No accepted step (gated out / silent) resolves immediately;
+    // a newer step accepted while waiting extends the wait.
+    if (!entityId || !this._lastMovementEnded.has(entityId)) {
+      return this.playEvent(name, { position });
     }
-    return this.playEvent(name, { position });
+    waitForLatestEnded(() => this._lastMovementEnded.get(entityId))
+      .then(() => this.playEvent(name, { position }));
+    return true;
   }
 
   /** Renderer calls this when a move animation ends (or is cancelled). */

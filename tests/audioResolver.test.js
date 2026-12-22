@@ -14,12 +14,17 @@ import {
   listenerPoint,
   spatialMix,
   cellPosition,
+  actorCueVisibility,
+  movementCueEndpoint,
+  waitForLatestEnded,
 } from '../src/audioResolver.js';
 
 let passed = 0, failed = 0;
+const pending = [];
 function test(name, fn) {
-  try { fn(); passed++; console.log(`  \u2713 ${name}`); }
-  catch (e) { failed++; console.log(`  \u2717 ${name}: ${e.message}`); }
+  pending.push(Promise.resolve().then(fn)
+    .then(() => { passed++; console.log(`  \u2713 ${name}`); })
+    .catch((e) => { failed++; console.log(`  \u2717 ${name}: ${e.message}`); }));
 }
 function assert(cond, msg) { if (!cond) throw new Error(msg); }
 function assertEq(a, b, msg) {
@@ -187,5 +192,67 @@ test('cellPosition mirrors axialToPixel', () => {
   assertEq(cellPosition(null), null, 'no cell');
 });
 
+test('fog: actor cue needs a visible actor, other endpoint only if visible', () => {
+  // Both visible: full cue, target shapes the choice.
+  assertEq(actorCueVisibility({ actorVisible: true, otherVisible: true }),
+    { play: true, includeOther: true }, 'both visible');
+  // Actor visible, target/site hidden: generic actor cue only - the
+  // hidden endpoint must not pick a target-specific clip.
+  assertEq(actorCueVisibility({ actorVisible: true, otherVisible: false }),
+    { play: true, includeOther: false }, 'only actor visible');
+  // Only target visible (hidden barbarian attacks a visible unit):
+  // no attacker cue at all; the target's damage cue is the feedback.
+  assertEq(actorCueVisibility({ actorVisible: false, otherVisible: true }),
+    { play: false, includeOther: true }, 'only target visible');
+  assertEq(actorCueVisibility({ actorVisible: false, otherVisible: false }),
+    { play: false, includeOther: false }, 'neither visible');
+  assertEq(actorCueVisibility({ showAll: true }),
+    { play: true, includeOther: true }, 'SHOW_ALL sees everything');
+  assertEq(actorCueVisibility({}), { play: false, includeOther: false }, 'defaults silent');
+});
+
+test('fog: movement step anchored at a visible endpoint only', () => {
+  assertEq(movementCueEndpoint({ fromVisible: true, toVisible: true }), 'to', 'both visible');
+  assertEq(movementCueEndpoint({ fromVisible: false, toVisible: true }), 'to', 'entering sight');
+  // Leaving sight: source terrain/position, never the hidden destination.
+  assertEq(movementCueEndpoint({ fromVisible: true, toVisible: false }), 'from', 'leaving sight');
+  assertEq(movementCueEndpoint({ fromVisible: false, toVisible: false }), null, 'neither visible');
+  assertEq(movementCueEndpoint({ showAll: true }), 'to', 'SHOW_ALL');
+});
+
+test('waitForLatestEnded: no step, delayed step, superseding step', async () => {
+  await waitForLatestEnded(() => null); // no accepted step: immediate
+
+  const deferred = () => {
+    let resolve;
+    const promise = new Promise((r) => { resolve = r; });
+    return { promise, resolve };
+  };
+  // A step whose decode is delayed: the waiter must not finish
+  // before the step's ended settles (treasure-before-step regression).
+  const step = deferred();
+  let done = false;
+  const waiting = waitForLatestEnded(() => step.promise).then(() => { done = true; });
+  await Promise.resolve();
+  assert(!done, 'waiter finished before the delayed step ended');
+  step.resolve();
+  await waiting;
+  assert(done, 'waiter finished after the step ended');
+
+  // A newer step accepted while waiting extends the wait.
+  const first = deferred(), second = deferred();
+  let current = first.promise;
+  let done2 = false;
+  const waiting2 = waitForLatestEnded(() => current).then(() => { done2 = true; });
+  current = second.promise;
+  first.resolve();
+  await Promise.resolve(); await Promise.resolve();
+  assert(!done2, 'waiter ignored the superseding step');
+  second.resolve();
+  await waiting2;
+  assert(done2, 'waiter finished after the superseding step');
+});
+
+await Promise.all(pending);
 console.log(`\naudioResolver: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

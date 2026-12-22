@@ -2,6 +2,7 @@ import { camelToTitle, calculateAttackMultiplier, showToast, displayNum } from '
 import { HexGrid } from './hexGrid.js';
 import { spawnDamageText, spawnParticleBurst, queueEntityMoveAnimation } from './renderer.js';
 import { audio } from './audio.js';
+import { actorCueVisibility } from './audioResolver.js';
 import { applyResourceYieldBonus, checkTreasurePickup } from './resources.js';
 import { CONFIG } from './config.js';
 
@@ -898,12 +899,23 @@ export default class Entity {
           // the impact synchronously, before the caller played the
           // attack sound, so impacts were heard before the draw), and
           // it covers AI/barbarian attacks as well as human ones.
-          // Visibility-gated like damage/destroy (M7).
+          // Fog-gated on the endpoint the cue describes: the clip
+          // names the attacker (and, via target rules, the target)
+          // and is positioned at the attacker, so a hidden attacker
+          // stays silent - the visible target's damage cue below is
+          // the feedback - and a hidden target never shapes the
+          // choice (generic attacker cue instead).
+          const attackCue = actorCueVisibility({
+            showAll: CONFIG.SHOW_ALL,
+            actorVisible: this.gameState?.isVisibleToHuman(this.cell),
+            otherVisible: this.gameState?.isVisibleToHuman(entity.cell),
+          });
           let attackSound = null;
-          if (CONFIG.SHOW_ALL
-            || this.gameState?.isVisibleToHuman(this.cell)
-            || this.gameState?.isVisibleToHuman(entity.cell)) {
-            attackSound = audio.playEntitySfx(this, 'action', { action: 'Attack', target: entity });
+          if (attackCue.play) {
+            attackSound = audio.playEntitySfx(this, 'action', {
+              action: 'Attack',
+              target: attackCue.includeOther ? entity : null,
+            });
           }
           const targetHealthBefore = entity.health;
           // Impact/damage/fatal sequences after the attack sound ends
@@ -1105,20 +1117,27 @@ export default class Entity {
             // unit; the build site is the cell that matters.)
             // Build sound plays here (actor + buildable target), like
             // Attack, so a treasure under the site can sequence after
-            // it ends and AI builds are audible too. Visibility-gated.
+            // it ends and AI builds are audible too. Fog-gated like
+            // Attack: a hidden builder stays silent, and a hidden
+            // site never shapes the choice (no buildable/terrain, so
+            // the builder's generic build cue) or the position.
+            const buildCue = actorCueVisibility({
+              showAll: CONFIG.SHOW_ALL,
+              actorVisible: this.gameState?.isVisibleToHuman(this.cell),
+              otherVisible: this.gameState?.isVisibleToHuman(cell),
+            });
             let buildSound = null;
-            if (CONFIG.SHOW_ALL
-              || this.gameState?.isVisibleToHuman(this.cell)
-              || this.gameState?.isVisibleToHuman(cell)) {
+            if (buildCue.play) {
               buildSound = audio.playEntitySfx(this, 'action', {
                 action: actionName,
-                targetName: buildable,
-                terrain: cell?.terrain?.name,
+                targetName: buildCue.includeOther ? buildable : null,
+                terrain: buildCue.includeOther ? cell?.terrain?.name : null,
               });
             }
             if (cell.resource?.kind === 'treasure') {
               const pickup = checkTreasurePickup({ gameState: this.gameState, cell, owner: this.owner, name: this.name });
-              if (pickup && pickup.rewarded && this.owner && !this.owner.isAI) {
+              if (pickup && pickup.rewarded && this.owner && !this.owner.isAI
+                && (CONFIG.SHOW_ALL || this.gameState?.isVisibleToHuman(cell))) {
                 audio.playEvent('treasure', { after: buildSound?.ended || null, position: HexGrid.axialToPixel(cell.q, cell.r) });
               }
             }

@@ -10,6 +10,7 @@ import { findSpawnDef, findTerrainGroup } from './resources.js';
 import { Compass } from './compass.js';
 import { CloudManager } from './cloudManager.js';
 import { audio } from './audio.js';
+import { movementCueEndpoint } from './audioResolver.js';
 
 export let scene, camera, renderer, controls;
 export let dirLight, hemiLight, sky, sunMesh;
@@ -685,14 +686,24 @@ export function queueEntityMoveAnimation(entity, path, cellCosts = [], startVisi
     const baseTime = Number.isFinite(CONFIG.MOVE_TIME_PER_CELL) ? CONFIG.MOVE_TIME_PER_CELL : 0.5;
     const duration = Math.max(0.001, baseTime * cost);
 
-    const legVisible = CONFIG.SHOW_ALL || !!(
-      entity.gameState.isVisibleToHuman?.(from) || entity.gameState.isVisibleToHuman?.(to)
-    );
+    // Fog boundary for the step cue: destination terrain/position
+    // only when the destination is visible; a leg leaving sight is
+    // anchored at its visible source instead, and a leg with neither
+    // endpoint visible is silent. (Animation visibility is separate.)
+    const cueEndpoint = movementCueEndpoint({
+      showAll: CONFIG.SHOW_ALL,
+      fromVisible: entity.gameState.isVisibleToHuman?.(from),
+      toVisible: entity.gameState.isVisibleToHuman?.(to),
+    });
+    const cueCell = cueEndpoint === 'from' ? from : to;
+    const cuePixel = cueEndpoint === 'from' ? fromPixel : toPixel;
     legs.push({
       from,
       to,
-      terrainName: to.terrain ? to.terrain.name : null,
-      visible: legVisible,
+      terrainName: cueCell.terrain ? cueCell.terrain.name : null,
+      cueX: cuePixel.x,
+      cueZ: cuePixel.z,
+      visible: cueEndpoint !== null,
       finalInPath: i === path.length - 1,
       soundAttempted: false,
       fromX: fromPixel.x,
@@ -829,7 +840,7 @@ function startEntityMoveAnimation(entity, group, legs, gameState) {
             audio.playMovement(state.entity, leg.terrainName, {
               final: !!leg.finalInPath,
               visible: leg.visible !== false,
-              position: { x: leg.toX, z: leg.toZ },
+              position: { x: leg.cueX, z: leg.cueZ },
             });
           }
         }
