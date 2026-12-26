@@ -30,11 +30,13 @@ import { BaseManager } from '../baseManager.js';
  * reason, location and owner (hint 11); no imports of engine modules.
  */
 
+// Growth defaults (safetyRunway 6->3, yieldDiscount 0.55->0.8, saveTurns 5->3): spend sooner, value yields more.
+// Kestrel mean score on the map-48 60-turn bench, 16 seeds (5000-5007, 6000-6007): 364.8 -> 385.8.
 const DEFAULT_CONFIG = {
     horizon: 40,            // turns over which yields, upkeep and extra orders are valued
-    yieldDiscount: 0.55,    // share of the horizon a new yield is actually collected
-    safetyRunway: 6,        // a build may not leave any resource with fewer turns of stock at its new net rate
-    saveTurns: 5,           // reserve resources for the best unaffordable build if income pays for it within this many turns
+    yieldDiscount: 0.8,     // share of the horizon a new yield is actually collected
+    safetyRunway: 3,        // a build may not leave any resource with fewer turns of stock at its new net rate
+    saveTurns: 3,           // reserve resources for the best unaffordable build if income pays for it within this many turns
     growth: 1.0,            // expected relative score growth per horizon; sets what a resource budget is worth
     chainDepth: 3,          // max depth of builder chains (hint 10)
     chainDiscount: 0.6,     // value kept per enabler step
