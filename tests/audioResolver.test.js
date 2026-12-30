@@ -116,22 +116,43 @@ test('real rules: names cross-check, no shadowed rules, catapult/knight movement
   });
   assertEq(bad, [], 'unknown names in rules');
 
+  // Enumerate only reachable combinations: an entity attacks only if
+  // it has damage, repairs only its repairables, builds only its
+  // buildables, and moves / faces only with movement. Attack, repair
+  // and build also probe targetName null — the fog-hidden endpoint
+  // case in entity.js, where the generic actor cue must resolve.
+  // Self Destruct is available to every player-owned entity.
   const used = new Set();
+  const probe = (ent, ev, ctx) => used.add(resolveEntitySfx(ent, ev, ctx, realRules).ruleIndex);
   for (const e of entities) {
     const ent = { name: e.name, data: e };
-    for (const ev of ['select', 'damage', 'destroy']) used.add(resolveEntitySfx(ent, ev, {}, realRules).ruleIndex);
-    for (const t of terrains) used.add(resolveEntitySfx(ent, 'action', { action: 'Move', terrain: t.name }, realRules).ruleIndex);
-    for (const act of ['Attack', 'Repair', 'Build Village']) {
-      for (const tg of entities) {
-        used.add(resolveEntitySfx(ent, 'action', { action: act, targetName: tg.name }, realRules).ruleIndex);
-      }
+    for (const ev of ['select', 'damage', 'destroy']) probe(ent, ev, {});
+    if (e.movement) {
+      for (const t of terrains) probe(ent, 'action', { action: 'Move', terrain: t.name });
+      probe(ent, 'action', { action: 'Face Direction' });
     }
-    used.add(resolveEntitySfx(ent, 'action', { action: 'Face Direction' }, realRules).ruleIndex);
+    if (e.damage) {
+      for (const tg of entities) probe(ent, 'action', { action: 'Attack', targetName: tg.name });
+      probe(ent, 'action', { action: 'Attack', targetName: null });
+    }
+    for (const tg of e.repairables || []) probe(ent, 'action', { action: 'Repair', targetName: tg });
+    if (e.repairables?.length) probe(ent, 'action', { action: 'Repair', targetName: null });
+    for (const tg of e.buildables || []) probe(ent, 'action', { action: `Build ${tg}`, targetName: tg });
+    if (e.buildables?.length) probe(ent, 'action', { action: 'Build Village', targetName: null });
+    probe(ent, 'action', { action: 'Self Destruct' });
   }
   const unused = realRules.map((_, i) => i).filter((i) => !used.has(i));
-  // One known fallback: bow attack default, currently covered by the
-  // by-target rules for every existing entity; it guards future ones.
-  assert(unused.length <= 1, `shadowed rules: ${unused.join(', ')}`);
+  // Exactly the known unreachable rules, by index — inserting rules
+  // shifts indices, so update this list (and say why) when adding any:
+  //   7  worker repair -> catapult: catapult is not in worker
+  //      repairables, so this can never fire (design call pending).
+  //   55 kind unit repair default (null): medic/worker have their own
+  //      repair rules now; future-entity guard.
+  //   56 kind unit build default: worker/settler covered; guard.
+  //   60 kind construct attack default: tower covered; guard.
+  //   61 kind construct build default: village/temple/barracks
+  //      covered; guard.
+  assertEq(unused, [7, 55, 56, 60, 61], 'unreachable rules');
 
   const byName = Object.fromEntries(entities.map((e) => [e.name, { name: e.name, data: e }]));
   for (const t of terrains) {
@@ -141,6 +162,29 @@ test('real rules: names cross-check, no shadowed rules, catapult/knight movement
   // Knight is unmounted: foot steps, not horse.
   const knightGrass = resolveEntitySfx(byName.knight, 'action', { action: 'Move', terrain: 'Grasslands' }, realRules).sfx;
   assert(JSON.stringify(knightGrass).includes('grass-step'), `knight grass: ${knightGrass}`);
+
+  // Slice 1 coverage: medic heal is audible (also fog-generic, with a
+  // hidden target), worker wood repair is explicit, and the light
+  // melee units no longer fall through to the kind attack default
+  // against buildings/catapult; pikeman has shield vs knight and its
+  // own default vs other units.
+  const sfxOf = (name, ctx) => resolveEntitySfx(byName[name], 'action', ctx, realRules).sfx;
+  assert(sfxOf('medic', { action: 'Repair', targetName: 'knight' }), 'medic heal audible');
+  assert(sfxOf('medic', { action: 'Repair', targetName: null }), 'medic heal fog-generic audible');
+  assertEq(sfxOf('worker', { action: 'Repair', targetName: 'farm' }),
+    ['build.mp3', 'combat/wood-impact1.mp3', 'combat/wood-impact2.mp3'], 'worker wood repair');
+  for (const name of ['pikeman', 'assassin', 'scout', 'medic']) {
+    assertEq(sfxOf(name, { action: 'Attack', targetName: 'village' }),
+      ['combat/melee-hit-wood.mp3', 'combat/wood-impact1.mp3'], `${name} vs building`);
+    assertEq(sfxOf(name, { action: 'Attack', targetName: 'catapult' }),
+      ['combat/melee-hit-wood.mp3', 'combat/wood-impact1.mp3'], `${name} vs catapult`);
+  }
+  assertEq(sfxOf('pikeman', { action: 'Attack', targetName: 'knight' }),
+    'combat/melee-impact-shield.mp3', 'pikeman vs knight');
+  assertEq(sfxOf('pikeman', { action: 'Attack', targetName: 'scout' }),
+    ['combat/melee-impact-light.mp3', 'combat/dagger1.mp3'], 'pikeman default');
+  assertEq(sfxOf('assassin', { action: 'Attack', targetName: 'knight' }),
+    'combat/melee-impact-shield.mp3', 'assassin vs knight unchanged');
 });
 
 test('scheduledStartOffsetMs anchors sequencing delay at request time', () => {

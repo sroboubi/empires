@@ -3584,10 +3584,11 @@ function showContextMenu(x, y, entity, actions, targetCell, targetEntity) {
 
         if (success) {
           // Move sounds play per animation leg in the renderer, and
-          // Attack/Build play their sounds inside the action (so the
-          // impact/treasure layer can sequence after them); every
-          // other action plays the actor's sound here, with its target.
-          if (action.name !== 'Move' && action.name !== 'Attack' && !action.name.startsWith('Build ')) {
+          // Attack/Build/Repair play their sounds inside the action
+          // (so the impact/treasure layer can sequence after them, and
+          // AI repair/heal is audible); every other action plays the
+          // actor's sound here, with its target.
+          if (action.name !== 'Move' && action.name !== 'Attack' && action.name !== 'Repair' && !action.name.startsWith('Build ')) {
             audio.playEntitySfx(selectedEntity, 'action', {
               action: action.name,
               target: targetEntity,
