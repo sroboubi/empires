@@ -27,6 +27,9 @@ import { adjustedView } from '../adjustedView.js';
 
 const ORDERS_RESOURCE = 'orders';
 
+/** Every stance the directive spec defines; anything else fails safe to neutral. */
+const KNOWN_STANCES = new Set(['friendly', 'ally', 'caution', 'neutral', 'defensive', 'offensive']);
+
 /** AI heuristics. Overridable through player.controller.config (definitions/ai.json). */
 const DEFAULT_ENTITY_CONFIG = {
   // Importance values (0-10 scale)
@@ -167,7 +170,76 @@ export class EntityCentricAI extends BaseManager {
     // as defensive — engage if they come within threat range. (adaptiveManager)
     if (playerId === null || playerId === undefined) return 'defensive';
     const directive = this.getDirective();
-    return directive.stance?.[playerId] || 'neutral';
+    const stance = directive.stance?.[playerId] || 'neutral';
+    // Fail safe: an unknown stance string (typo, future stance, invented
+    // by a director model) is neutral, never offensive. A malformed
+    // directive must not declare war. Logged once per owner+value.
+    if (!KNOWN_STANCES.has(stance)) {
+      this._unknownStances ??= new Set();
+      const key = `${playerId}:${stance}`;
+      if (!this._unknownStances.has(key)) {
+        this._unknownStances.add(key);
+        this.helper?.aiLog?.(this.player, 'stance',
+          `Unknown stance "${stance}" toward player ${playerId}; treating as neutral`);
+      }
+      return 'neutral';
+    }
+    return stance;
+  }
+
+  /**
+   * The one stance predicate every hostile path goes through.
+   * friendly/ally/caution are peace: never a threat, never a target —
+   * threat assessment, support requests, flee, guard and military need
+   * all inherit this via computeEnemyReach, and attack/guard candidates
+   * check it again before offering a strike. No self-defence exception:
+   * peace means peace until Shahin calls otherwise (a friendly attacker
+   * is a director/diplomacy problem, not a licence to first-strike on
+   * proximity). Unknown stances arrive here already normalized to
+   * neutral by getStance.
+   */
+  isPeaceStance(playerId) {
+    const stance = this.getStance(playerId);
+    return stance === 'friendly' || stance === 'ally' || stance === 'caution';
+  }
+
+  /** Can this opponent's units threaten us at all, stance-wise? */
+  isThreatStance(playerId) {
+    return !this.isPeaceStance(playerId);
+  }
+
+  /**
+   * May we initiate against this specific enemy, stance-wise?
+   * - peace stances: never.
+   * - offensive: yes, opportunistically.
+   * - defensive (incl. barbarians): only with evidence — the owner hit
+   *   us recently (hostile owner), or this enemy currently threatens one
+   *   of our entities (within its threat reach). No marching turns into
+   *   their territory to start a fight.
+   * - neutral: only a hostile owner, or an enemy threatening one of our
+   *   support requesters (never initiates opportunistically).
+   * Reach/power gates stay with the caller.
+   */
+  canInitiateAgainst(enemy) {
+    const ownerId = enemy?.ownerId ?? enemy?.owner?.id;
+    const stance = this.getStance(ownerId);
+    if (stance === 'friendly' || stance === 'ally' || stance === 'caution') return false;
+    if (stance === 'offensive') return true;
+    const isHostileOwner = this.turnState?.hostileOwners?.has(ownerId) ?? false;
+    if (isHostileOwner) return true;
+    const threatensRequester = [...(this.turnState?.supportRequests?.values() ?? [])]
+      .some(req => req.threat?.enemy?.id === enemy.id);
+    if (threatensRequester) return true;
+    if (stance === 'defensive') {
+      // Threat evidence: this enemy's reach covers one of our entities.
+      const info = this.turnState?.enemyReach?.get(enemy.id);
+      if (info) {
+        for (const ours of this.getMyUnits()) {
+          if (this.enemyThreatensEntity(info, ours)) return true;
+        }
+      }
+    }
+    return false;
   }
 
   // ==================== Turn setup ====================
@@ -274,6 +346,11 @@ export class EntityCentricAI extends BaseManager {
     const reach = new Map();
     const helper = this.helper;
     for (const enemy of this.getVisibleEnemies()) {
+      // Stance gate (one predicate, applied here so threat assessment,
+      // support requests, flee, guard and military need all inherit it):
+      // a peace-stance opponent standing near our worker is not a threat,
+      // must not trigger flee/support, and must never be guard-struck.
+      if (!this.isThreatStance(enemy.ownerId ?? enemy.owner?.id)) continue;
       if (!helper.isCombatCapable(enemy)) continue;
       const maxAP = asNumber(enemy.maxActionPoints, asNumber(enemy.actionPoints, 0));
       if (maxAP <= 0) continue;
@@ -943,7 +1020,7 @@ export class EntityCentricAI extends BaseManager {
     const eligible = [];
     for (const enemy of enemies) {
       const stance = this.getStance(enemy.ownerId ?? enemy.owner?.id);
-      if (stance === 'friendly' || stance === 'ally' || stance === 'caution') continue;
+      if (this.isPeaceStance(enemy.ownerId ?? enemy.owner?.id)) continue;
       // Claims (2): skip targets already addressed by units that acted
       // earlier this turn, so the empire does not dogpile one enemy.
       if (this.isTargetAddressed(this.turnState.claims.get(enemy.id))) continue;
@@ -987,18 +1064,16 @@ export class EntityCentricAI extends BaseManager {
       }
       if (!canStrikeNow && turns > cfg.attackReachTurns) continue;
 
-      // In neutral stance, only attack if favorable or immediately reachable.
-      // Neutral sits below caution and never initiates opportunistically (S6):
-      // the owner must be hostile (it hit us recently) or threaten one of
-      // our support requesters. Without this gate, defenceless buildings
-      // (power 0||1) always qualified under the ratio check, so neutral
-      // attacked first and unprovoked.
+      // Stance evidence gate (canInitiateAgainst): neutral never initiates
+      // opportunistically (S6) — hostile owner or threatening a support
+      // requester only; defensive (incl. barbarians) engages only a
+      // threatening enemy or hostile owner, never marches turns to start
+      // a fight; offensive is ungated; peace was filtered above. Without
+      // the neutral half, defenceless buildings (power 0||1) always
+      // qualified under the ratio check, so neutral attacked first and
+      // unprovoked. Unknown stances arrive here as neutral (fail safe).
+      if (!this.canInitiateAgainst(enemy)) continue;
       if (stance === 'neutral') {
-        const enemyOwnerId = enemy.ownerId ?? enemy.owner?.id;
-        const isHostileOwner = this.turnState.hostileOwners?.has(enemyOwnerId);
-        const threatensRequester = [...this.turnState.supportRequests.values()]
-          .some(req => req.threat?.enemy?.id === enemy.id);
-        if (!isHostileOwner && !threatensRequester) continue;
         if (!canStrikeNow && turns > 1) continue;
         if (myPower < enemyPower * cfg.neutralPowerRatio && !canStrikeNow) continue;
       }
@@ -1045,6 +1120,11 @@ export class EntityCentricAI extends BaseManager {
     if (!this.helper.isMobile(entity)) return candidates;
     for (const req of this.turnState.supportRequests.values()) {
       if (req.entity.id === entity.id) continue;
+      // Defence in depth: support requests should already be stance-gated
+      // (computeEnemyReach), but a guard candidate must never offer a
+      // first strike against a peace-stance opponent.
+      const threat = req.threat?.enemy;
+      if (threat && this.isPeaceStance(threat.ownerId ?? threat.owner?.id)) continue;
       const importance = this.config.guardImportance * req.urgency;
       candidates.push({
         entity,
@@ -1458,7 +1538,10 @@ export class EntityCentricAI extends BaseManager {
   async executeGuard(entity, requester, threat) {
     const helper = this.helper;
     const gameState = this.gameState;
-    if (threat && this.canStrike(entity, threat)) {
+    // Never strike a peace-stance threat (negotiated peace outranks
+    // guarding); fall through to moving toward the requester instead.
+    if (threat && !this.isPeaceStance(threat.ownerId ?? threat.owner?.id)
+      && this.canStrike(entity, threat)) {
       return await this.actions.attack(entity, threat, 2);
     }
     if (requester?.cell) {
