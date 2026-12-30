@@ -54,6 +54,7 @@ jobs:
           npm run test:kestrel-builder-fallback
           npm run test:kestrel-diplomacy
           npm run test:kestrel-valuation
+          npm run test:kestrel-goals
           npm run test:seat-rotation
           npm run test:stats-report
           npm run test:plot-progress

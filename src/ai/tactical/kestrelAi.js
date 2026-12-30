@@ -53,6 +53,8 @@ const DEFAULT_CONFIG = {
     minCharges: 12,         // below this many build charges left across builders, another builder is valued (8-seed map-48 bench: 252 -> 265)
     capacityBoost: 1,
     focusBoost: 2,          // explicit directive: multiply our marginal value for the focused score pillar
+    goalBoost: 2,           // explicit directive: value multiplier for actions serving the first open goal
+    goalRadius: 3,          // directive goals with a target cell cover the cells within this distance of it
     noDirectiveStance: 'offensive', // stance toward rivals when no director/config directive exists
     marchMinUnits: 4,       // army size before it marches out
     gatherRadius: 5,        // units further than this from the army centroid wait to regroup
@@ -348,6 +350,8 @@ export default class KestrelAI extends BaseManager {
         const P = this.player;
         if (!P || P.orders <= 0) return;
         this.directiveFocus = this.getDirective()?.focus;
+        this.goal = null;
+        this._goalLogged = false;
         if (!this.defs) this.loadStatic();
         this.derivePolicy();
         this.failed = new Set();
@@ -366,12 +370,14 @@ export default class KestrelAI extends BaseManager {
         while (P.orders > this.cfg.reserveOrders && iter++ < this.cfg.maxIterations) {
             const T0 = this.now();
             this.refresh();
+            this.resolveGoals();
             this.tm.refresh += this.now() - T0;
             if (this._siteDirty) { this.siteCache = new Map(); this._siteDirty = false; } // site search only changes when something was built
             const cands = [];
             { const t = this.now(); this.defendCands(cands); this.tm.defendCands += this.now() - t; }
             { const t = this.now(); this.attackCands(cands); this.tm.attackCands += this.now() - t; }
             { const t = this.now(); this.buildCands(cands); this.tm.buildCands += this.now() - t; }
+            { const t = this.now(); this.goalCands(cands); this.tm.goalCands = (this.tm.goalCands || 0) + this.now() - t; }
             { const t = this.now(); this.marchCands(cands); this.tm.marchCands += this.now() - t; }
             { const t = this.now(); this.guardCands(cands); this.tm.guardCands += this.now() - t; }
             { const t = this.now(); this.exploreCands(cands); this.tm.exploreCands += this.now() - t; }
@@ -407,7 +413,7 @@ export default class KestrelAI extends BaseManager {
         }
         const sc = P.score || {};
         if (this.cfg.verbose && round % this.cfg.verbose === 0) this.log(`timing ms (${iter} iters, army scale ${this.mapArmyScale().toFixed(2)}): ` + Object.entries(this.tm).map(([k, v]) => `${k} ${Math.round(v)}`).join(' | '));
-        this.log(`turn end: used ${start - P.orders} of ${start} orders | army ${this.army ? this.army.length : 0} | target ${this.ownerName(this.targetId)} | score M${sc.military} E${sc.economic} X${sc.exploration} T${sc.total}`);
+        this.log(`turn end: used ${start - P.orders} of ${start} orders | army ${this.army ? this.army.length : 0} | target ${this.ownerName(this.targetId)}${this.goal ? ` | goal ${this.goal.type}` : ''} | score M${sc.military} E${sc.economic} X${sc.exploration} T${sc.total}`);
     }
 
     observeAttacks(round) {
@@ -481,7 +487,8 @@ export default class KestrelAI extends BaseManager {
         // X = cbrt(visible * explored): a move that reveals n new cells raises X by about (2/3) X n / explored
         const expl = Math.max(80, this.player.exploredCells.size);
         const fresh = 3.5 * (sight || 5) * (0.3 + this.unexploredFrac()) * Math.min(1.5, (maxAp || 5) / 6);
-        return ((this.T / 3) * (2 / 3) * fresh / expl) * this.focusWeight('exploration');
+        const goalW = this.goal?.type === 'explore' ? Math.max(1, this.cfg.goalBoost) : 1;
+        return ((this.T / 3) * (2 / 3) * fresh / expl) * this.focusWeight('exploration') * goalW;
     }
 
     /** Extra value of a mobile non-fighting, non-building unit that can explore. */
@@ -587,7 +594,7 @@ export default class KestrelAI extends BaseManager {
         const afford = (cost) => { for (const [r, v] of Object.entries(cost || {})) if ((stock[r] || 0) < v) return false; return true; };
         let saving = null;
         for (const [t, o] of opts) {
-            const val = Math.max(o.g.value, enabled.get(t) || 0);
+            const val = Math.max(o.g.value, enabled.get(t) || 0) * this.goalKindBoost(t);
             if (!o.builders.length || !(val > 0) || afford(this.defs[t].spawnCost)) continue;
             let turns = 0, ok = true;
             for (const [r, v] of Object.entries(this.defs[t].spawnCost)) {
@@ -624,6 +631,7 @@ export default class KestrelAI extends BaseManager {
             if (!placement) continue;
             const { builder: b, site } = placement;
             if (this.mem.plans.get(b.id)?.type === t && this.gameState.currentRound - this.mem.plans.get(b.id).round <= 3) val *= 1.4;
+            val *= this.goalBuildBoost(t, site.cell);
             // site quality (adjacent natural resources) scales the yield part; walking costs time
             val += o.g.yieldPts * (site.factor - 1) * Math.sign(val);
             val /= (1 + 0.5 * site.turns);
@@ -809,6 +817,192 @@ export default class KestrelAI extends BaseManager {
         if (!dir) return this.cfg.noDirectiveStance; // no director: the configured default (aggressive by design)
         const map = dir.stance || {};
         return map[ownerId] || map[String(ownerId)] || 'neutral';
+    }
+
+    // ------------------------------------------------------------------ directive goals
+    /**
+     * Resolve the directive's goals (hybrid-ai-directive.md: ordered by priority,
+     * worked through in turn). this.goal is the first open goal; only it biases
+     * choices, so a later goal never outbids an earlier one. With no goals this
+     * is a no-op and every valuation below is unchanged. Called after refresh()
+     * each iteration, so a goal completed by this turn's actions hands over to
+     * the next goal in the same turn.
+     */
+    resolveGoals() {
+        this.goal = null;
+        const goals = this.getDirective()?.goals;
+        if (!Array.isArray(goals) || !goals.length) return;
+        for (const raw of goals) {
+            if (!raw || typeof raw.type !== 'string') continue;
+            const g = { type: raw.type, anchor: null, direction: null };
+            const where = raw.target ?? raw.direction;
+            if (where && typeof where === 'object') {
+                if (where.entityId !== undefined) {
+                    const e = this.gameState.getEntityById?.(where.entityId);
+                    if (!e || e.destroyed) continue; // nothing left to reinforce/explore toward
+                    g.anchor = { q: e.q, r: e.r };
+                } else if (Number.isFinite(where.q) && Number.isFinite(where.r)) {
+                    g.anchor = { q: where.q, r: where.r };
+                }
+            } else if (typeof where === 'string') {
+                g.direction = where;
+            }
+            if (this.goalDone(g)) continue;
+            this.goal = g;
+            break;
+        }
+        if (this.goal && !this._goalLogged) {
+            this._goalLogged = true;
+            const where = this.goal.anchor ? `(${this.goal.anchor.q},${this.goal.anchor.r})` : (this.goal.direction || 'anywhere');
+            this.log(`directive goal: ${this.goal.type} ${where} (boost x${this.cfg.goalBoost})`);
+        }
+    }
+
+    /** True when (q, r) is inside the goal's area: within goalRadius of its anchor, or in its compass direction from our start. No anchor/direction means anywhere. */
+    goalInArea(g, q, r) {
+        if (g.anchor) return hexDist(q, r, g.anchor.q, g.anchor.r) <= this.cfg.goalRadius;
+        if (g.direction) {
+            const start = this.player.startCoord || { q: 0, r: 0 };
+            if (q === start.q && r === start.r) return false;
+            try { return this.helper.directionTo({ q: start.q, r: start.r }, { q, r })?.fromSource === g.direction; }
+            catch { return false; }
+        }
+        return true;
+    }
+
+    isMilitaryType(d) { return !!d && (d.score?.military || 0) > 0 && (d.score?.military || 0) >= (d.score?.economic || 0); }
+
+    goalDone(g) {
+        switch (g.type) {
+            case 'explore': {
+                if (g.anchor) return !!this.player.isExplored?.(g.anchor.q, g.anchor.r);
+                if (g.direction && this.helper.countUnexploredByDirection) {
+                    // Engine-side map scan: cache per round so iterations do not repeat it.
+                    const key = `${this.gameState.currentRound}:${g.direction}`;
+                    if (this._goalExploreKey !== key) {
+                        this._goalExploreKey = key;
+                        const start = this.player.startCoord || { q: 0, r: 0 };
+                        this._goalExploreLeft = this.helper.countUnexploredByDirection(start, this.player.id)?.[g.direction] ?? 1;
+                    }
+                    return this._goalExploreLeft <= 0;
+                }
+                return false;
+            }
+            case 'reinforce': {
+                if (!g.anchor) return true; // reinforce needs a place; a direction alone is not actionable
+                let present = 0, total = 0, hostile = 0;
+                for (const u of this.army || []) {
+                    const p = this.power(u.def, u.hp);
+                    total += p;
+                    if (hexDist(u.q, u.r, g.anchor.q, g.anchor.r) <= this.cfg.goalRadius) present += p;
+                }
+                for (const f of this.foreign || []) {
+                    if (f.mobile && this.isAttacker(f.def) && hexDist(f.q, f.r, g.anchor.q, g.anchor.r) <= this.cfg.goalRadius + 2) hostile += this.power(f.def, f.hp);
+                }
+                // Sufficient force: cover the visible threat, and at least half the army actually there.
+                return present > 0 && present >= hostile && present >= total / 2;
+            }
+            case 'buildEconomy':
+            case 'buildMilitary': {
+                // Complete once a structure of that kind is built in the area after the goal was first seen.
+                const mil = g.type === 'buildMilitary';
+                const match = [];
+                for (const u of this.mine || []) {
+                    if (!u.mobile && this.isMilitaryType(u.def) === mil && this.goalInArea(g, u.q, u.r)) match.push(u.id);
+                }
+                const key = JSON.stringify([g.type, g.anchor, g.direction]);
+                const seen = (this.mem.goalSeen ||= new Map());
+                if (!seen.has(key)) { seen.set(key, new Set(match)); return false; }
+                const before = seen.get(key);
+                if (before.done) return true;
+                return (before.done = match.some(id => !before.has(id)));
+            }
+            default:
+                return true; // unknown goal types are ignored, never block later goals
+        }
+    }
+
+    /** Kind-only goal multiplier for a build type (no site known yet): build goals favour their kind, a reinforce goal favours raising fighters. */
+    goalKindBoost(type) {
+        const g = this.goal;
+        if (!g) return 1;
+        const d = this.defs?.[type];
+        if (!d) return 1;
+        if (g.type === 'buildMilitary') return this.isMilitaryType(d) ? Math.max(1, this.cfg.goalBoost) : 1;
+        if (g.type === 'buildEconomy') return !this.isMilitaryType(d) && ((d.score?.economic || 0) > 0 || d.yields) ? Math.max(1, this.cfg.goalBoost) : 1;
+        if (g.type === 'reinforce') return this.isFighter(d) ? Math.max(1, this.cfg.goalBoost) : 1;
+        return 1;
+    }
+
+    /** Site-aware goal multiplier: the kind must match and, for structures, the site must be in the goal area. Unit production has no site, so it takes the kind boost. */
+    goalBuildBoost(type, cell) {
+        const kind = this.goalKindBoost(type);
+        if (kind === 1 || !cell) return kind;
+        const d = this.defs[type];
+        if (d.movement) return kind;
+        return this.goalInArea(this.goal, cell.q, cell.r) ? kind : 1;
+    }
+
+    /** Reinforce goal: march army units that are not yet in the goal area toward it. */
+    goalCands(out) {
+        const g = this.goal;
+        if (!g || g.type !== 'reinforce' || !g.anchor) return;
+        for (const u of this.army || []) {
+            if (!u.active || !u.move || u.ap < 1) continue;
+            const dist = hexDist(u.q, u.r, g.anchor.q, g.anchor.r);
+            if (dist <= this.cfg.goalRadius) continue;
+            const turns = Math.max(1, Math.ceil(dist / Math.max(1, u.maxAp)));
+            // A director's order, priced against builds (which scale with T too):
+            // a nearby goal outbids ordinary building, a distant one does not starve the economy.
+            const value = Math.max(1, this.cfg.goalBoost) * this.T / turns + this.cfg.guardValue * this.T;
+            out.push({
+                kind: 'goal', key: `goal:${u.id}`, value, orders: 1,
+                exec: () => this.execGoalMove(u, g.anchor, `reinforcing (${g.anchor.q},${g.anchor.r}) (directive goal)`, value),
+            });
+        }
+    }
+
+    /**
+     * Move one unit toward a goal anchor. Bounded step only: pathfinding to a
+     * far, possibly unseen anchor through the proxy is the expensive query
+     * issue #72 warns about (and Move targets must be visible anyway), so when
+     * the anchor is out of this turn's reach we step to the visible cell near
+     * the unit that gets closest to the anchor, and re-decide next turn.
+     * Returns orders used.
+     */
+    execGoalMove(u, anchor, reason, value) {
+        const from = `(${u.q},${u.r})`;
+        const dist = hexDist(u.q, u.r, anchor.q, anchor.r);
+        let dest = null;
+        if (dist <= Math.max(1, u.maxAp) + this.cfg.goalRadius && this.player.isVisible?.(anchor.q, anchor.r)) {
+            dest = anchor;
+        } else {
+            const reach = Math.ceil(Math.max(1, u.maxAp)) + 1;
+            let bestScore = Infinity;
+            for (const k of this.player.visibleCells || []) {
+                const [q, r] = k.split(',').map(Number);
+                const du = hexDist(u.q, u.r, q, r);
+                if (du === 0 || du > reach || this.occ?.has(k)) continue;
+                const da = hexDist(q, r, anchor.q, anchor.r);
+                if (da >= dist) continue; // must actually get closer
+                const score = da + du * 0.1;
+                if (score < bestScore) { bestScore = score; dest = { q, r }; }
+            }
+        }
+        if (!dest) return 0;
+        const destCell = this.helper.getCell(dest.q, dest.r);
+        if (!destCell) return 0;
+        const res = this.helper.movementCostTo(u.e.cell, destCell, u.e.getMovementCost.bind(u.e), { allowDetours: true });
+        if (!res || !res.path || res.path.length < 2) return 0;
+        // Copy into our own array first: res.path crosses the AI proxy, where
+        // mutating methods like pop() silently do nothing (length never changes).
+        const path = [];
+        for (let i = 1; i < res.path.length; i++) path.push(res.path[i]);
+        // Stop at the goal area's edge rather than piling onto the anchor cell itself.
+        while (path.length > 1 && hexDist(path[path.length - 1].q, path[path.length - 1].r, anchor.q, anchor.r) < this.cfg.goalRadius) path.pop();
+        const used = this.actions.moveAlongPath(u.e, u.move, path, 'combat', reason);
+        if (used) this.log(`GOAL ${u.name}#${sid(u.id)} ${from} -> (${u.e.q},${u.e.r}) ${reason}${value !== undefined ? ` value ${value.toFixed(2)}` : ''}`);
+        return used;
     }
 
     peaceful(ownerId) {
@@ -1001,6 +1195,7 @@ export default class KestrelAI extends BaseManager {
     }
 
     marchCands(out) {
+        if (this.goal?.type === 'reinforce') return; // a director's reinforce order outranks our own push
         if (this.army.length < this.cfg.marchMinUnits) return; // lone units trickling in die piecemeal
         const probe = this.army.find(u => u.move);
         const known = this.knownTargets().filter(k => !probe || probe.def.range || this.walkable(probe, k.q, k.r));
@@ -1116,6 +1311,7 @@ export default class KestrelAI extends BaseManager {
     }
 
     guardCands(out) {
+        if (this.goal?.type === 'reinforce') return; // rally cells would pull units off the goal
         if (!this.army.length) return;
         const rally = this.rallyCells();
         if (!rally.length) return;
@@ -1184,11 +1380,18 @@ export default class KestrelAI extends BaseManager {
 
     async execExplore(u) {
         const from = `(${u.q},${u.r})`;
+        const goal = this.goal?.type === 'explore' ? this.goal : null;
+        if (goal?.anchor) {
+            // Explore toward a named area: walk at it; sight reveals the ground on the way.
+            const used = this.execGoalMove(u, goal.anchor, 'exploring toward directive goal');
+            if (used) return used;
+            // Unreachable target: fall through to ordinary exploration rather than idle.
+        }
         // the treasure mode scans every map cell through the proxy; do it once per turn, not per explorer
         const scanTreasure = this._treasureRound !== this.gameState.currentRound;
         this._treasureRound = this.gameState.currentRound;
-        const res = this.actions.explore(u.e, null, scanTreasure, this.mem.claimed);
-        this.log(`EXPLORE ${u.name}#${sid(u.id)} from ${from}: ${res?.result?.message}`);
+        const res = this.actions.explore(u.e, goal?.direction || null, scanTreasure && !goal, this.mem.claimed);
+        this.log(`EXPLORE ${u.name}#${sid(u.id)} from ${from}${goal ? ' (directive goal)' : ''}: ${res?.result?.message}`);
         return res?.ordersUsed || 0;
     }
 
