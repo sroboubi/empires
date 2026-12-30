@@ -990,6 +990,23 @@ export default class Entity {
           target.health = Math.min(target.maxHealth, target.health + check.healAmount);
           const actualHeal = target.health - oldHealth;
 
+          // Repair sound plays here, like Attack/Build, so AI repair
+          // and medic heal are audible too — not only the human click
+          // path in main.js. Fog-gated like Attack: a hidden repairer
+          // stays silent, and a hidden target never shapes the choice
+          // (generic repairer cue instead).
+          const repairCue = actorCueVisibility({
+            showAll: CONFIG.SHOW_ALL,
+            actorVisible: this.gameState?.isVisibleToHuman(this.cell),
+            otherVisible: this.gameState?.isVisibleToHuman(target.cell),
+          });
+          if (repairCue.play) {
+            audio.playEntitySfx(this, 'action', {
+              action: 'Repair',
+              target: repairCue.includeOther ? target : null,
+            });
+          }
+
           // Add history entry for repair action
           if (this.owner && this.gameState) {
             this.owner.addHistoryEntry(this.gameState.currentRound, {

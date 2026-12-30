@@ -136,6 +136,19 @@
         "sfx": ["build.mp3", "combat/wood-impact1.mp3", "combat/wood-impact2.mp3"]
       },
       {
+        "entity": ["medic"],
+        "event": "action",
+        "action": "repair",
+        "sfx": "select_unit.mp3"
+      },
+      {
+        "entity": ["worker"],
+        "event": "action",
+        "action": "repair",
+        "target": ["lumberMill", "farm", "camp", "barracks"],
+        "sfx": ["build.mp3", "combat/wood-impact1.mp3", "combat/wood-impact2.mp3"]
+      },
+      {
         "entity": ["worker"],
         "event": "action",
         "action": "build",
@@ -243,6 +256,26 @@
         "action": "build",
         "target": ["catapult"],
         "sfx": "build/chain-pull.mp3"
+      },
+      {
+        "entity": ["pikeman", "assassin", "scout", "medic"],
+        "event": "action",
+        "action": "attack",
+        "target": ["village", "temple", "tower", "forge", "lumberMill", "mine", "farm", "camp", "barracks", "catapult"],
+        "sfx": ["combat/melee-hit-wood.mp3", "combat/wood-impact1.mp3"]
+      },
+      {
+        "entity": ["pikeman"],
+        "event": "action",
+        "action": "attack",
+        "target": ["knight"],
+        "sfx": "combat/melee-impact-shield.mp3"
+      },
+      {
+        "entity": ["pikeman"],
+        "event": "action",
+        "action": "attack",
+        "sfx": ["combat/melee-impact-light.mp3", "combat/dagger1.mp3"]
       },
       {
         "entity": ["barbarian", "barbarianPrincess", "swordsman"],
